@@ -34,7 +34,8 @@ function AttachmentRow({ a, dark, menu, onPicked }: { a: MaterialAttachment; dar
   const label = (
     <>
       {html ? <Eye size={14} className="shrink-0 opacity-60" /> : <Paperclip size={14} className="shrink-0 opacity-60" />}
-      <span className="truncate flex-1 text-left">{a.name}</span>
+      {/* 드롭다운(menu)에서는 긴 파일 이름을 줄바꿈해 전부 보여준다 */}
+      <span className={`flex-1 text-left ${menu ? 'break-all leading-snug' : 'truncate'}`}>{a.name}</span>
       <span className="shrink-0 text-[11px] opacity-50">{formatFileSize(a.size)}</span>
       <span className="shrink-0 hidden sm:inline text-[11px] font-bold underline opacity-60">{html ? '열어보기' : '열기'}</span>
     </>
@@ -99,7 +100,7 @@ export function MaterialAttachmentsButton({ attachments, dark = false }: { attac
         <>
           <div className="fixed inset-0 z-40" onClick={() => setOpen(false)} />
           <div
-            className={`absolute right-0 top-full mt-2 w-72 max-h-[60vh] overflow-y-auto rounded-2xl border shadow-2xl z-50 py-2 ${
+            className={`absolute right-0 top-full mt-2 w-[26rem] max-w-[calc(100vw-1.5rem)] max-h-[60vh] overflow-y-auto rounded-2xl border shadow-2xl z-50 py-2 ${
               dark ? 'bg-[#15151f] border-white/10' : 'bg-white border-surface-container'
             }`}
           >
