@@ -14,7 +14,6 @@ import { openFile } from '../lib/fileUtils';
 import { BoardSectionPosts } from '../components/board/BoardPostCards';
 import { ImageCarousel, getResultImagePublicUrls } from '../components/common/ImageCarousel';
 import BoardDownloadButton from '../components/common/BoardDownloadButton';
-import { useTheme } from '../hooks/useTheme';
 import { motion, AnimatePresence } from 'framer-motion';
 import {
   Users2,
@@ -30,9 +29,6 @@ import {
 
 const ClassBoard = () => {
   const { classId } = useParams<{ classId: string }>();
-
-  // 이 페이지는 MainLayout 바깥(새 탭)이므로 직접 테마 적용
-  useTheme();
 
   const [className, setClassName] = useState('');
   const [unit, setUnit] = useState('주차');

@@ -2,8 +2,6 @@ import { useState, useEffect, useRef } from 'react';
 import { NavLink, useLocation } from 'react-router-dom';
 import { supabase } from '../lib/supabase';
 import { useAuth, checkIsPro, getBetaDaysLeft, checkIsBasicOrAbove, getAiMonthlyLimit, checkCanUseAi } from '../lib/auth';
-import { useTheme } from '../hooks/useTheme';
-import type { ThemeMode } from '../hooks/useTheme';
 import { motion, AnimatePresence } from 'framer-motion';
 import { displayName, validateRealName, validateNickname } from '../lib/displayName';
 import {
@@ -12,16 +10,12 @@ import {
   School,
   Globe,
   LogOut,
-  Moon,
-  Sun,
-  Monitor,
   Info,
   Check,
   X,
   Loader2,
   Upload,
   ExternalLink,
-  ChevronUp,
   Copy,
   Crown,
   Zap,
@@ -45,7 +39,6 @@ const KAKAO_OPEN_CHAT_URL = 'https://open.kakao.com/o/p7ZWBlKi';
 
 const Settings = () => {
   const { user, profile: authProfile, loading: authLoading, refreshProfile, signOut } = useAuth();
-  const { theme, setTheme } = useTheme();
   const { canInstallNow, triggerInstall } = usePWAInstall();
   const isAppInstalled = window.matchMedia("(display-mode: standalone)").matches || (navigator as any).standalone === true;
   const location = useLocation();
@@ -59,7 +52,6 @@ const Settings = () => {
   const [isUploading, setIsUploading] = useState(false);
   
   // UI States
-  const [showThemeMenu, setShowThemeMenu] = useState(false);
   const [showInfoModal, setShowInfoModal] = useState(false);
   const [showLangModal, setShowLangModal] = useState(false);
   
@@ -1120,47 +1112,6 @@ const Settings = () => {
             언어 설정
           </button>
           
-          <div className="relative">
-            <button 
-              onClick={() => setShowThemeMenu(!showThemeMenu)}
-              className={`flex items-center gap-2 transition-all font-bold text-sm group ${showThemeMenu ? 'text-primary' : 'text-on-surface-variant hover:text-on-surface'}`}
-            >
-              {theme === 'dark' ? <Moon size={18} /> : theme === 'light' ? <Sun size={18} /> : <Monitor size={18} />}
-              테마 설정
-              <ChevronUp size={14} className={`transition-transform ${showThemeMenu ? 'rotate-180' : ''}`} />
-            </button>
-            
-            <AnimatePresence>
-              {showThemeMenu && (
-                <motion.div 
-                  initial={{ opacity: 0, y: 10, scale: 0.95 }}
-                  animate={{ opacity: 1, y: 0, scale: 1 }}
-                  exit={{ opacity: 0, y: 10, scale: 0.95 }}
-                  className="absolute bottom-full left-0 mb-4 w-40 glass rounded-2xl shadow-ambient p-2 border border-surface-container-highest z-50 overflow-hidden"
-                >
-                  <p className="px-3 py-2 text-[10px] font-black text-on-surface-variant uppercase tracking-widest border-b border-surface-container mb-1">Theme Mode</p>
-                  {[
-                    { id: 'system', label: '시스템 설정', icon: Monitor },
-                    { id: 'light', label: '라이트 모드', icon: Sun },
-                    { id: 'dark', label: '다크 모드', icon: Moon },
-                  ].map((it) => (
-                    <button
-                      key={it.id}
-                      onClick={() => {
-                        setTheme(it.id as ThemeMode);
-                        setShowThemeMenu(false);
-                      }}
-                      className={`w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-xs font-bold transition-all ${theme === it.id ? 'bg-primary text-white shadow-md shadow-primary/20 scale-[1.02]' : 'hover:bg-surface-container-high'}`}
-                    >
-                      <it.icon size={14} />
-                      {it.label}
-                    </button>
-                  ))}
-                </motion.div>
-              )}
-            </AnimatePresence>
-          </div>
-
           <button 
             onClick={() => setShowInfoModal(true)}
             className="flex items-center gap-2 text-on-surface-variant hover:text-on-surface transition-all font-bold text-sm group"
