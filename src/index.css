@@ -450,6 +450,23 @@
   }
 }
 
+/* 수업 자료 PDF — STEP(큰 제목)마다 새 쪽, 상자·표·질문+입력칸은 중간에서 자르지 않는다 */
+@media print {
+  .print-material h2 { break-before: page; margin-top: 0; }
+  .print-material h1 + h2 { break-before: auto; } /* 제목만 덩그러니 남는 쪽 방지 */
+  .print-material :is(details, .mv-step, blockquote) h2 { break-before: auto; }
+  .print-material hr:has(+ h2) { display: none; }
+  .print-material :is(h1, h2, h3, h4) { break-after: avoid; }
+  .print-material :is(p, ul, ol, li, table, tr, blockquote, pre, img, figure, textarea) { break-inside: avoid; }
+  /* 질문 문장은 바로 아래 입력칸·표·예시와 같은 쪽에 둔다 */
+  .print-material p:has(+ :is(p, textarea, table, blockquote, ol, ul, div)) { break-after: avoid; }
+  /* 손으로 쓰는 빈칸: 안내 글자는 숨기고 넉넉하게 */
+  .print-material [data-answer-field]::placeholder { color: transparent !important; opacity: 0 !important; }
+  .print-material textarea[data-answer-field] { min-height: 22mm; background: #fff; border-color: #94a3b8; overflow: hidden; }
+  .print-material td textarea[data-answer-field] { min-height: 11mm; min-width: 0; }
+  .print-material input[data-answer-field][type='text'] { background: #fff; border-color: #94a3b8; }
+}
+
 /* 표지 페이지 — @page margin(15mm x2)을 뺀 A4 전체 높이를 채우고 다음 페이지로 강제 개행 */
 .cover-print-page { width: 100%; }
 @media print {

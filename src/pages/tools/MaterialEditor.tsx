@@ -49,7 +49,7 @@ import {
 import StudentScreenTour, { type StudentScreenStep } from '../../components/student/StudentScreenTour';
 import { mdComponents } from '../../components/materialMdComponents';
 import RichEditor from '../../components/RichEditor';
-import StudentMaterialPage from '../../components/StudentMaterialPage';
+import StudentMaterialPage, { AnswerPreviewMarkdown } from '../../components/StudentMaterialPage';
 import { MATERIAL_TEMPLATES } from '../../lib/materialTemplates';
 import { VIEWER_STYLES, normalizeViewerStyle, viewerStyleInfo, readViewerTheme, type ViewerStyle } from '../../components/materialSkins';
 import { keepsOriginalFields } from '../../lib/answerFieldSignature';
@@ -2819,11 +2819,13 @@ const MaterialEditor = () => {
               className={`px-8 py-6 ${skinned ? `mv-skin-${skin}` : ''}`}
               data-mv-theme={skinned ? readViewerTheme(skin) : undefined}
             >
-              <div className={skinned ? 'mv-article' : ''}>
-                <h1 className={skinned ? '' : 'text-2xl font-black mb-5 text-on-surface'}>{title.trim() || '(제목 없음)'}</h1>
-                <ReactMarkdown components={mdComponents} remarkPlugins={[remarkGfm]} rehypePlugins={[rehypeRaw]}>
-                  {content}
-                </ReactMarkdown>
+              <div className={`print-material ${skinned ? 'mv-article' : ''}`}>
+                {/* 본문이 큰 제목(# )으로 시작하면 자료 제목은 빼서 제목이 두 번 나오지 않게 한다 */}
+                {!/^\s*#\s/.test(content) && (
+                  <h1 className={skinned ? '' : 'text-2xl font-black mb-5 text-on-surface'}>{title.trim() || '(제목 없음)'}</h1>
+                )}
+                {/* 화면과 같은 입력칸이 종이에도 나오게(손으로 쓰는 빈칸) */}
+                <AnswerPreviewMarkdown content={content} mdComponents={mdComponents} />
               </div>
             </div>
           );
