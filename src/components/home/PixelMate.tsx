@@ -22,18 +22,21 @@ const COLORS: Record<MascotKey, Record<string, string>> = {
   cat: { B: '#fb923c', F: '#fff7ed', D: '#7c2d12', G: '#fb923c' },
 };
 
+// 얼굴은 최소로: 동글 눈 + 하얀 반짝 + 볼터치, 감정은 소품(별·구름·Zz)으로 보여 준다
 const EYES = {
-  open: [[4, 4], [4, 5], [9, 4], [9, 5]],
-  happy: [[3, 5], [4, 4], [5, 5], [8, 5], [9, 4], [10, 5]],
-  closed: [[3, 5], [4, 5], [5, 5], [8, 5], [9, 5], [10, 5]],
+  dot: [[4, 4], [5, 4], [4, 5], [5, 5], [8, 4], [9, 4], [8, 5], [9, 5]],
+  shine: [[4, 4], [8, 4]],
+  arc: [[3, 5], [4, 4], [5, 5], [8, 5], [9, 4], [10, 5]],
+  line: [[4, 5], [5, 5], [8, 5], [9, 5]],
+  lowerDot: [[4, 5], [8, 5]],
 };
+const BLUSH = [[3, 6], [10, 6]];
 const MOUTH = {
-  smile: [[5, 6], [8, 6], [6, 7], [7, 7]],
+  dash: [[6, 7], [7, 7]],
   open: [[6, 6], [7, 6], [6, 7], [7, 7]],
-  flat: [[6, 7], [7, 7]],
-  frown: [[6, 6], [7, 6], [5, 7], [8, 7]],
 };
 const INK = '#1e293b';
+const CHEEK = '#f9a8d4';
 
 const px = (x: number, y: number, fill: string, k: string | number = `${x}-${y}`) => <rect key={k} x={x} y={y} width={1} height={1} fill={fill} />;
 const dots = (pts: number[][], fill: string, pre: string) => pts.map(([x, y]) => px(x, y, fill, `${pre}${x}-${y}`));
@@ -54,20 +57,31 @@ function Sprite({ mascot, state, size }: { mascot: MascotKey; state: MateState; 
   let face: ReactNode | ReactNode[] = [];
   let extra: ReactNode | ReactNode[] = [];
   if (state === 'excited') {
-    face = [...dots(EYES.happy, INK, 'e'), ...dots(MOUTH.open, '#f472b6', 'm')];
+    face = [...dots(EYES.arc, INK, 'e'), ...dots(BLUSH, CHEEK, 'b'), ...dots(MOUTH.open, '#f472b6', 'm')];
     extra = dots([[-1, 2], [-2, 3], [-1, 3], [-1, 4], [14, 1], [13, 2], [14, 2], [14, 3]], '#fbbf24', 'x');
   } else if (state === 'normal') {
-    face = [<g key="eo" className="pm-eo">{dots(EYES.open, INK, 'o')}</g>, <g key="eb" className="pm-eb">{dots(EYES.closed, INK, 'c')}</g>, ...dots(MOUTH.smile, INK, 'm')];
+    face = [
+      <g key="eo" className="pm-eo">{dots(EYES.dot, INK, 'o')}{dots(EYES.shine, '#ffffff', 's')}</g>,
+      <g key="eb" className="pm-eb">{dots(EYES.line, INK, 'c')}</g>,
+      ...dots(BLUSH, CHEEK, 'b'), ...dots(MOUTH.dash, INK, 'm'),
+    ];
   } else if (state === 'sleepy') {
-    face = [...dots(EYES.closed, INK, 'e'), ...dots(MOUTH.flat, INK, 'm')];
+    face = [...dots(EYES.line, INK, 'e'), ...dots(BLUSH, CHEEK, 'b')];
     extra = [
       <g key="z1" className="pm-z1">{dots([[0, 0], [1, 0], [2, 0], [1, 1], [0, 2], [1, 2], [2, 2]].map(([x, y]) => [x + 12, y - 1]), 'currentColor', 'a')}</g>,
       <g key="z2" className="pm-z2">{dots([[0, 0], [1, 0], [1, 1], [0, 2], [1, 2]].map(([x, y]) => [x + 14, y - 3]), 'currentColor', 'b')}</g>,
     ];
   } else if (state === 'lonely') {
-    face = [...dots(EYES.open, INK, 'e'), ...dots(MOUTH.frown, INK, 'm'), px(4, 6, '#38bdf8', 'tear')];
+    face = [
+      ...dots(EYES.dot, INK, 'e'), ...dots(EYES.lowerDot, '#94a3b8', 'l'), ...dots(EYES.shine, '#ffffff', 's'),
+      ...dots(MOUTH.dash, INK, 'm'), px(4, 6, '#38bdf8', 'tear'),
+    ];
+    extra = [
+      ...dots([[10, -4], [11, -4], [12, -4], [9, -3], [10, -3], [11, -3], [12, -3], [13, -3]], '#cbd5e1', 'cl'),
+      ...[[10, -1], [12, -2]].map(([x, y], i) => <g key={`r${i}`} className="pm-cf" style={{ animationDelay: `${i * 0.5}s` }}>{px(x, y, '#38bdf8', 'rain')}</g>),
+    ];
   } else {
-    face = [...dots(EYES.happy, INK, 'e'), ...dots(MOUTH.open, '#f472b6', 'm')];
+    face = [...dots(EYES.arc, INK, 'e'), ...dots(BLUSH, CHEEK, 'b'), ...dots(MOUTH.open, '#f472b6', 'm')];
     extra = [[0, -1, '#fbbf24'], [3, -2, '#f472b6'], [12, -1, '#38bdf8'], [14, -2, '#fbbf24'], [-1, 1, '#38bdf8'], [15, 0, '#f472b6']]
       .map(([x, y, c], i) => <g key={i} className="pm-cf" style={{ animationDelay: `${i * 0.25}s` }}>{px(x as number, y as number, c as string, 'p')}</g>);
   }
