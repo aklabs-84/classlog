@@ -22,7 +22,7 @@ const VISIBILITY_OPTIONS: { value: 'private' | 'link_only' | 'public'; label: st
   { value: 'public', label: '전체 공개', desc: '검색 엔진에도 노출됩니다', icon: <Globe size={15} /> },
 ];
 
-interface ClassRow { id: string; name: string; subject: string | null; }
+interface ClassRow { id: string; name: string; subject: string | null; teacher_id?: string; }
 interface MaterialRow { id: string; class_id: string; }
 interface PlanRow { id: string; class_id: string; sections: LessonPlanSections; created_at: string; }
 
@@ -61,7 +61,7 @@ const PortfolioManager = () => {
     (async () => {
       setLoading(true);
       const [{ data: classData }, { data: portfolioData }] = await Promise.all([
-        supabase.from('classes').select('id, name, subject, school_project_id, parent_class_id, assigned_teacher_id').eq('teacher_id', user.id).eq('is_archived', false).order('created_at', { ascending: false }),
+        supabase.from('classes').select('id, name, subject, teacher_id, school_project_id, parent_class_id, assigned_teacher_id').or(`teacher_id.eq.${user.id},assigned_teacher_id.eq.${user.id}`).eq('is_archived', false).order('created_at', { ascending: false }),
         supabase.from('teacher_portfolios').select('slug, intro, visibility, included_class_ids, showcase_plan_ids, resume').eq('teacher_id', user.id).maybeSingle(),
       ]);
       setClasses(filterMyTeachingClasses(classData, user.id) as ClassRow[]);
@@ -252,6 +252,7 @@ const PortfolioManager = () => {
                 <input type="checkbox" checked={includedClassIds.includes(cls.id)} onChange={() => toggleClass(cls.id)} className="accent-primary" />
                 <BookOpen size={14} className="text-on-surface-variant shrink-0" />
                 <span className="font-bold text-sm text-on-surface flex-1">{cls.name}</span>
+                {cls.teacher_id && cls.teacher_id !== user.id && <span className="text-[10px] font-black px-2 py-0.5 rounded-full bg-primary/10 text-primary shrink-0">위임</span>}
                 {cls.subject && <span className="text-[10px] font-black px-2 py-0.5 rounded-full bg-surface-container text-on-surface-variant">{cls.subject}</span>}
               </label>
             ))}
@@ -278,7 +279,10 @@ const PortfolioManager = () => {
               const plans = plansByClass[cls.id] || [];
               return (
                 <div key={cls.id} className="rounded-xl border border-surface-container p-3">
-                  <p className="font-bold text-sm text-on-surface mb-2 truncate">{cls.name}</p>
+                  <p className="font-bold text-sm text-on-surface mb-2 truncate">
+                    {cls.name}
+                    {cls.teacher_id && cls.teacher_id !== user.id && <span className="ml-2 text-[10px] font-black px-2 py-0.5 rounded-full bg-primary/10 text-primary align-middle">위임</span>}
+                  </p>
                   {plans.length === 0 ? (
                     <div className="flex items-center justify-between gap-2">
                       <p className="text-xs text-on-surface-variant">아직 저장된 수업계획서가 없습니다.</p>
