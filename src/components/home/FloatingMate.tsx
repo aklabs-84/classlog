@@ -29,16 +29,17 @@ export default function FloatingMate({ collapsed }: { collapsed: boolean }) {
     if (!user || !visible || weekCount !== null) return;
     (async () => {
       const since = new Date(Date.now() - 7 * 86400000).toISOString();
-      const [prefs, mats, decks, notes] = await Promise.all([
+      const [prefs, mats, decks, notes, cls] = await Promise.all([
         supabase.from('teacher_home_prefs').select('mascot, last_seen').eq('user_id', user.id).maybeSingle(),
         supabase.from('class_materials').select('id', { count: 'exact', head: true }).eq('teacher_id', user.id).gte('updated_at', since),
         supabase.from('slide_decks').select('id', { count: 'exact', head: true }).eq('teacher_id', user.id).gte('updated_at', since),
         supabase.from('teacher_notes').select('id', { count: 'exact', head: true }).eq('teacher_id', user.id).gte('created_at', since),
+        supabase.from('classes').select('id', { count: 'exact', head: true }).or(`teacher_id.eq.${user.id},assigned_teacher_id.eq.${user.id}`).eq('is_archived', false).gte('created_at', since),
       ]);
       const d = prefs.data;
       if (d?.mascot === 'sprout' || d?.mascot === 'cat' || d?.mascot === 'robot') setMascot(d.mascot);
       if (d?.last_seen) setAwayDays(Math.floor((Date.now() - +new Date(d.last_seen)) / 86400000));
-      setWeekCount((mats.count ?? 0) + (decks.count ?? 0) + (notes.count ?? 0));
+      setWeekCount((mats.count ?? 0) + (decks.count ?? 0) + (notes.count ?? 0) + (cls.count ?? 0));
     })();
   }, [user?.id, visible]);
 

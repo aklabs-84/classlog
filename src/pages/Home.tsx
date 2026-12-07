@@ -108,7 +108,7 @@ export default function Home() {
     if (!user) return;
     (async () => {
       const [cls, mats, decks] = await Promise.all([
-        supabase.from('classes').select('id, name, created_at').eq('teacher_id', user.id).eq('is_archived', false).order('created_at', { ascending: false }).limit(20),
+        supabase.from('classes').select('id, name, created_at').or(`teacher_id.eq.${user.id},assigned_teacher_id.eq.${user.id}`).eq('is_archived', false).order('created_at', { ascending: false }).limit(20),
         supabase.from('class_materials').select('id, title, class_id, updated_at').eq('teacher_id', user.id).order('updated_at', { ascending: false }).limit(5),
         supabase.from('slide_decks').select('id, title, updated_at').eq('teacher_id', user.id).order('updated_at', { ascending: false }).limit(5),
       ]);
@@ -127,7 +127,9 @@ export default function Home() {
       const since = Date.now() - 7 * 86400000;
       const { count: noteCount } = await supabase.from('teacher_notes').select('id', { count: 'exact', head: true }).eq('teacher_id', user.id).gte('created_at', new Date(since).toISOString());
       const recentEdits = [...(mats.data ?? []), ...(decks.data ?? [])].filter(x => +new Date(x.updated_at) >= since).length;
-      setWeekCount(recentEdits + (noteCount ?? 0));
+      // 이번 주에 새로 생긴(또는 위임받은) 클래스도 활동으로 센다
+      const newClasses = classRows.filter(c => +new Date(c.created_at) >= since).length;
+      setWeekCount(recentEdits + (noteCount ?? 0) + newClasses);
 
       let hasStudent = false;
       if (classRows.length) {
