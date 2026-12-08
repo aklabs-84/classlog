@@ -1154,7 +1154,7 @@ const Settings = () => {
                 <div className="space-y-2">
                   <h3 className="text-2xl font-black text-on-surface">언어 설정</h3>
                   <p className="text-on-surface-variant leading-relaxed">
-                    현재 <strong className="text-on-surface">클래스로그(SaenggiLog)</strong>는 한국어(KO) 서비스를 기본으로 제공하고 있습니다.
+                    현재 <strong className="text-on-surface">클래스로그 AI</strong>는 한국어(KO) 서비스를 기본으로 제공하고 있습니다.
                     추후 글로벌 서비스 확장을 통해 더 많은 언어를 지원할 예정입니다.
                   </p>
                 </div>
@@ -1190,7 +1190,7 @@ const Settings = () => {
                     <Check size={40} strokeWidth={4} />
                   </div>
                   <div className="flex-1">
-                    <h2 className="text-3xl font-black text-on-surface">클래스로그 SaenggiLog</h2>
+                    <h2 className="text-3xl font-black text-on-surface">클래스로그 AI</h2>
                     <p className="text-on-surface-variant font-bold">Version 1.0.0 (Production Build)</p>
                   </div>
                 </div>

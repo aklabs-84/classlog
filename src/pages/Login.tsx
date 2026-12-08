@@ -134,7 +134,7 @@ const Login = () => {
             {setupDone ? '반갑습니다, 선생님!' : '다시 오셨군요!'}
           </h2>
           <p className="text-[10px] text-on-surface-variant/40 uppercase tracking-[0.25em] font-black">
-            {setupDone ? 'Welcome to SAENGGI LOG AI' : 'Educator Authentication'}
+            {setupDone ? 'Welcome to CLASSLOG AI' : 'Educator Authentication'}
           </p>
         </div>
 
@@ -381,7 +381,7 @@ const Login = () => {
 
       <div className="mt-12 flex gap-8 relative z-10">
         <div className="flex items-center gap-8 text-[11px] font-black text-on-surface-variant/30 uppercase tracking-[0.2em]">
-          <span>© 2026 SAENGGI LOG AI</span>
+          <span>© 2026 CLASSLOG AI</span>
           <span className="w-1 h-1 bg-on-surface-variant/20 rounded-full" />
           <span>System v2.5V</span>
         </div>
