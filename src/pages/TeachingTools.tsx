@@ -1,4 +1,7 @@
 import { useState, useEffect, useRef, type FormEvent } from 'react';
+import { createPortal } from 'react-dom';
+import ReactMarkdown from 'react-markdown';
+import remarkGfm from 'remark-gfm';
 import { useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import { motion, AnimatePresence } from 'framer-motion';
 import { Shuffle, Timer, ClipboardCheck, Dices, ChevronRight, ArrowLeft, BookOpen, Mic, LayoutPanelTop, BarChart2, Lock, Crown, X, HelpCircle, Zap, Layers, Video, StickyNote, FileText, Award, Inbox, Cpu, Radio, Sparkles, Loader2, QrCode } from 'lucide-react';
@@ -1194,13 +1197,13 @@ const TeachingTools = () => {
         )}
       </AnimatePresence>
 
-      {selectedHubApp && (
+      {selectedHubApp && createPortal(
         <div className="fixed inset-0 z-[9998] flex items-center justify-center bg-black/40 backdrop-blur-sm p-4" onClick={closeHubAppModal}>
           <div
-            className="bg-white dark:bg-surface-container-lowest rounded-3xl shadow-2xl max-w-md w-full p-6"
+            className="bg-white dark:bg-surface-container-lowest rounded-3xl shadow-2xl max-w-md w-full max-h-[calc(100dvh-2rem)] flex flex-col overflow-hidden"
             onClick={e => e.stopPropagation()}
           >
-            <div className="flex items-start justify-between gap-3 mb-4">
+            <div className="shrink-0 flex items-start justify-between gap-3 px-6 pt-6 pb-4">
               <div className="flex items-center gap-3">
                 {selectedHubApp.thumbnailUrl ? (
                   <img src={selectedHubApp.thumbnailUrl} alt={selectedHubApp.name} className="w-11 h-11 rounded-xl object-cover" />
@@ -1215,7 +1218,19 @@ const TeachingTools = () => {
                 <X size={18} />
               </button>
             </div>
-            <p className="text-sm text-on-surface-variant leading-relaxed mb-4">{selectedHubApp.description}</p>
+            <div className="min-h-0 overflow-y-auto overscroll-contain px-6 pb-6">
+            {selectedHubApp.descriptionMarkdown ? (
+              <div className="text-sm text-on-surface-variant leading-relaxed break-words mb-4 [&_h1]:text-base [&_h2]:text-base [&_h3]:text-sm [&_:is(h1,h2,h3)]:font-black [&_:is(h1,h2,h3)]:text-gray-900 [&_:is(h1,h2,h3)]:mt-5 [&_:is(h1,h2,h3)]:mb-2 [&_p]:my-2 [&_ul]:list-disc [&_ol]:list-decimal [&_:is(ul,ol)]:pl-5 [&_:is(ul,ol)]:my-2 [&_li]:my-1 [&_strong]:font-bold [&_strong]:text-gray-900 [&_a]:text-primary [&_a]:underline [&_img]:max-w-full [&_table]:block [&_table]:overflow-x-auto [&_:is(th,td)]:border [&_:is(th,td)]:border-gray-200 [&_:is(th,td)]:px-2 [&_:is(th,td)]:py-1 [&_pre]:overflow-x-auto">
+                <ReactMarkdown
+                  remarkPlugins={[remarkGfm]}
+                  components={{ a: ({ href, children }) => <a href={href} target="_blank" rel="noopener noreferrer">{children}</a> }}
+                >
+                  {selectedHubApp.descriptionMarkdown}
+                </ReactMarkdown>
+              </div>
+            ) : (
+              <p className="text-sm text-on-surface-variant leading-relaxed mb-4">{selectedHubApp.description}</p>
+            )}
 
             <div className="flex items-center gap-1.5 p-1 bg-surface-container rounded-xl w-fit mb-4">
               <button
@@ -1290,8 +1305,10 @@ const TeachingTools = () => {
                 </button>
               </>
             )}
+            </div>
           </div>
-        </div>
+        </div>,
+        document.body
       )}
 
       <ActionToast message={actionToastMessage} />

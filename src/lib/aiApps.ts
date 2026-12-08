@@ -9,7 +9,8 @@ export interface AiAppUrl {
 export interface AiApp {
   id: string;
   name: string;
-  description: string;
+  description: string; // 꾸밈 표시를 지운 한 줄 글 (카드 미리보기용)
+  descriptionMarkdown?: string; // 제목·목록이 살아 있는 원문 (상세 팝업용)
   category: string;
   tags: string[];
   thumbnailUrl: string | null;
