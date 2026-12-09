@@ -2,7 +2,8 @@ import { useState, useEffect, useMemo, useCallback } from 'react';
 import { supabase } from '../../lib/supabase';
 import { filterMyTeachingClasses } from '../../lib/projectClassFilter';
 import { useAuth } from '../../lib/auth';
-import { generatePortfolioIntroDraft } from '../../lib/gemini';
+import { generatePortfolioFill, generateResumeFill } from '../../lib/gemini';
+import type { PortfolioAiContext } from '../../lib/gemini';
 import type { LessonPlanSections } from '../../lib/gemini';
 import {
   Loader2, Check, Link2, Eye, EyeOff, Globe, Lock, Sparkles, BookOpen, ExternalLink,
@@ -10,6 +11,10 @@ import {
 import AiCreditCost from '../../components/common/AiCreditCost';
 import { appToast } from '../../lib/appDialog';
 import ResumeEditor from '../../components/portfolio/ResumeEditor';
+import PortfolioEditor from '../../components/portfolio/PortfolioEditor';
+import type { FillPart } from '../../components/portfolio/PortfolioEditor';
+import { emptyPortfolio, normalizePortfolio } from '../../lib/portfolioData';
+import type { PortfolioData } from '../../lib/portfolioData';
 import { PORTFOLIO_SAMPLES, SAMPLE_START_KEY } from '../../lib/portfolioSamples';
 import { emptyResume, normalizeResume, hasResumeContent } from '../../lib/portfolioResume';
 import type { ResumeData } from '../../lib/portfolioResume';
@@ -23,7 +28,7 @@ const VISIBILITY_OPTIONS: { value: 'private' | 'link_only' | 'public'; label: st
 ];
 
 interface ClassRow { id: string; name: string; subject: string | null; teacher_id?: string; }
-interface MaterialRow { id: string; class_id: string; }
+interface MaterialRow { id: string; class_id: string; title: string | null; }
 interface PlanRow { id: string; class_id: string; sections: LessonPlanSections; created_at: string; }
 
 interface PortfolioRow {
@@ -33,6 +38,7 @@ interface PortfolioRow {
   included_class_ids: string[];
   showcase_plan_ids: Record<string, string>;
   resume: unknown;
+  portfolio: unknown;
 }
 
 const formatDate = (iso: string) => new Date(iso).toLocaleDateString('ko-KR', { year: 'numeric', month: 'long', day: 'numeric' });
@@ -53,8 +59,11 @@ const PortfolioManager = () => {
   const [includedClassIds, setIncludedClassIds] = useState<string[]>([]);
   const [showcasePlanIds, setShowcasePlanIds] = useState<Record<string, string>>({});
   const [plansByClass, setPlansByClass] = useState<Record<string, PlanRow[]>>({});
-  const [generatingIntro, setGeneratingIntro] = useState(false);
   const [resume, setResume] = useState<ResumeData>(emptyResume());
+  const [portfolio, setPortfolio] = useState<PortfolioData>(emptyPortfolio);
+  const [tab, setTab] = useState<'common' | 'portfolio' | 'resume'>('common');
+  const [fillBusy, setFillBusy] = useState<FillPart | null>(null);
+  const [resumeBusy, setResumeBusy] = useState(false);
 
   useEffect(() => {
     if (!user) return;
@@ -62,7 +71,7 @@ const PortfolioManager = () => {
       setLoading(true);
       const [{ data: classData }, { data: portfolioData }] = await Promise.all([
         supabase.from('classes').select('id, name, subject, teacher_id, school_project_id, parent_class_id, assigned_teacher_id').or(`teacher_id.eq.${user.id},assigned_teacher_id.eq.${user.id}`).eq('is_archived', false).order('created_at', { ascending: false }),
-        supabase.from('teacher_portfolios').select('slug, intro, visibility, included_class_ids, showcase_plan_ids, resume').eq('teacher_id', user.id).maybeSingle(),
+        supabase.from('teacher_portfolios').select('slug, intro, visibility, included_class_ids, showcase_plan_ids, resume, portfolio').eq('teacher_id', user.id).maybeSingle(),
       ]);
       setClasses(filterMyTeachingClasses(classData, user.id) as ClassRow[]);
       if (portfolioData) {
@@ -74,6 +83,7 @@ const PortfolioManager = () => {
         setIncludedClassIds(p.included_class_ids || []);
         setShowcasePlanIds(p.showcase_plan_ids || {});
         setResume(normalizeResume(p.resume));
+        setPortfolio(normalizePortfolio(p.portfolio));
       }
       setLoading(false);
 
@@ -97,7 +107,7 @@ const PortfolioManager = () => {
     if (!user || includedClassIds.length === 0) { setMaterials([]); setPlansByClass({}); return; }
     supabase
       .from('class_materials')
-      .select('id, class_id')
+      .select('id, class_id, title')
       .in('class_id', includedClassIds)
       .eq('is_published', true)
       .then(({ data }) => setMaterials((data || []) as MaterialRow[]));
@@ -142,18 +152,65 @@ const PortfolioManager = () => {
     });
   };
 
-  const handleGenerateIntro = async () => {
-    setGeneratingIntro(true);
-    try {
-      const showcaseTitles = classes
+  const allSelected = classes.length > 0 && includedClassIds.length === classes.length;
+  const selectAll = () => setIncludedClassIds(classes.map(c => c.id));
+  const clearAll = () => setIncludedClassIds([]);
+
+  const buildAiContext = (): PortfolioAiContext => {
+    const sel = classes.filter(c => includedClassIds.includes(c.id));
+    return {
+      classes: sel.map(c => ({ name: c.name, subject: c.subject || '' })),
+      materialTitles: materials.map(m => m.title || '').filter(Boolean),
+      planTitles: sel
         .filter(c => showcasePlanIds[c.id])
-        .map(c => (plansByClass[c.id] || []).find(p => p.id === showcasePlanIds[c.id])?.sections.basicInfo.unitTitle || c.name);
-      const draft = await generatePortfolioIntroDraft(stats, showcaseTitles);
-      setIntro(draft);
+        .map(c => (plansByClass[c.id] || []).find(p => p.id === showcasePlanIds[c.id])?.sections.basicInfo.unitTitle || '')
+        .filter(Boolean),
+    };
+  };
+
+  const handleFillPortfolio = async (part: FillPart) => {
+    const hasOff = portfolio.offerings.some(o => o.title.trim());
+    const hasStr = portfolio.strengths.some(x => x.trim());
+    const willOverwrite =
+      ((part === 'all' || part === 'intro') && intro.trim()) ||
+      ((part === 'all' || part === 'offerings') && hasOff) ||
+      ((part === 'all' || part === 'strengths') && hasStr);
+    if (willOverwrite && !window.confirm('이미 적어 둔 내용이 AI 초안으로 바뀝니다. 계속할까요?\n(저장 버튼을 누르기 전에는 저장되지 않습니다)')) return;
+    setFillBusy(part);
+    try {
+      const r = await generatePortfolioFill(buildAiContext());
+      if (part === 'all' || part === 'intro') setIntro(r.intro);
+      setPortfolio(prev => ({
+        ...prev,
+        offerings: part === 'all' || part === 'offerings' ? normalizePortfolio({ offerings: r.offerings }).offerings : prev.offerings,
+        strengths: part === 'all' || part === 'strengths' ? r.strengths : prev.strengths,
+      }));
+      appToast('AI 초안을 채웠어요. 내용을 확인하고 고친 뒤 저장해 주세요.');
     } catch {
-      appToast('소개글 생성 중 오류가 발생했습니다. 잠시 후 다시 시도해주세요.');
+      appToast('AI 초안 생성 중 오류가 발생했습니다. 잠시 후 다시 시도해주세요.');
     } finally {
-      setGeneratingIntro(false);
+      setFillBusy(null);
+    }
+  };
+
+  const handleFillResume = async () => {
+    const has = resume.experience.length > 0 || resume.projects.length > 0 || resume.strengths.length > 0;
+    if (has && !window.confirm('경력·프로젝트·강점 칸이 AI 초안으로 바뀝니다. 계속할까요?\n(학력·수상·연락처는 건드리지 않습니다)')) return;
+    setResumeBusy(true);
+    try {
+      const r = await generateResumeFill(buildAiContext());
+      const str = (v: unknown) => (typeof v === 'string' ? v : '');
+      setResume(prev => ({
+        ...prev,
+        experience: r.experience.map((e: any) => ({ title: str(e?.title), org: str(e?.org), period: str(e?.period), items: Array.isArray(e?.items) ? e.items.filter((x: unknown) => typeof x === 'string') : [] })),
+        projects: r.projects.map((x: any) => ({ title: str(x?.title), period: str(x?.period), desc: str(x?.desc) })),
+        strengths: r.strengths,
+      }));
+      appToast('AI 초안을 채웠어요. 기관명·기간은 꼭 직접 확인해 주세요.');
+    } catch {
+      appToast('AI 초안 생성 중 오류가 발생했습니다. 잠시 후 다시 시도해주세요.');
+    } finally {
+      setResumeBusy(false);
     }
   };
 
@@ -170,6 +227,7 @@ const PortfolioManager = () => {
       included_class_ids: includedClassIds,
       showcase_plan_ids: showcasePlanIds,
       resume,
+      portfolio: { ...portfolio, strengths: portfolio.strengths.map(x => x.trim()).filter(Boolean) },
       updated_at: new Date().toISOString(),
     }, { onConflict: 'teacher_id' });
     setSaving(false);
@@ -200,6 +258,16 @@ const PortfolioManager = () => {
         누적된 클래스·수업 자료를 자동 집계해 외부에 공유할 수 있는 포트폴리오 페이지를 만듭니다. 기본값은 전체 비공개이며, 직접 선택한 클래스/자료만 노출됩니다. 프로필 사진은 설정 화면에서 등록한 이미지가 자동으로 함께 표시됩니다.
       </p>
 
+      <div className="flex gap-1 border-b border-surface-container">
+        {([['common', '공통 설정'], ['portfolio', '포트폴리오'], ['resume', '이력서']] as const).map(([k, label]) => (
+          <button key={k} type="button" onClick={() => setTab(k)}
+            className={`px-4 py-2 text-sm font-black -mb-px border-b-2 transition-colors ${tab === k ? 'border-primary text-primary' : 'border-transparent text-on-surface-variant hover:text-on-surface'}`}>
+            {label}
+          </button>
+        ))}
+      </div>
+
+      {tab === 'common' && (<>
       {/* 1. slug */}
       <section className="glass rounded-2xl p-4 border border-white/40 space-y-2">
         <p className="font-black text-sm text-on-surface">공개 주소</p>
@@ -242,7 +310,17 @@ const PortfolioManager = () => {
 
       {/* 3. 클래스 선택 */}
       <section className="glass rounded-2xl p-4 border border-white/40 space-y-2">
-        <p className="font-black text-sm text-on-surface">통계에 포함할 클래스</p>
+        <div className="flex items-center justify-between gap-2 flex-wrap">
+          <p className="font-black text-sm text-on-surface">통계에 포함할 클래스</p>
+          {classes.length > 0 && (
+            <div className="flex items-center gap-2 text-xs">
+              <span className="text-on-surface-variant">{classes.length}개 중 {includedClassIds.length}개 선택됨</span>
+              <button type="button" onClick={allSelected ? clearAll : selectAll} className="px-2.5 py-1 rounded-lg font-bold text-primary bg-primary/10 hover:bg-primary/15">
+                {allSelected ? '전체 해제' : '전체 선택'}
+              </button>
+            </div>
+          )}
+        </div>
         {classes.length === 0 ? (
           <p className="text-xs text-on-surface-variant py-4 text-center opacity-60">클래스가 없습니다</p>
         ) : (
@@ -307,29 +385,22 @@ const PortfolioManager = () => {
         )}
       </section>
 
-      {/* 5. 소개글 */}
-      <section className="glass rounded-2xl p-4 border border-white/40 space-y-2">
-        <div className="flex items-center justify-between">
-          <p className="font-black text-sm text-on-surface">소개글</p>
-          <AiCreditCost feature="portfolio_intro" />
-          <button
-            onClick={handleGenerateIntro}
-            disabled={generatingIntro}
-            className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl font-bold text-xs text-primary bg-primary/10 hover:bg-primary/15 transition-colors disabled:opacity-50"
-          >
-            {generatingIntro ? <Loader2 size={12} className="animate-spin" /> : <Sparkles size={12} />} AI 초안 생성
-          </button>
-        </div>
-        <textarea
-          value={intro}
-          onChange={e => setIntro(e.target.value)}
-          rows={5}
-          placeholder="학교 담당자에게 보여줄 소개 문구를 직접 작성하거나 AI 초안을 생성해보세요."
-          className="w-full px-3 py-2.5 rounded-xl border border-surface-container bg-surface-container-low/50 text-sm outline-none focus:border-primary/40 resize-none"
+      </>)}
+
+      {tab === 'portfolio' && (
+        <PortfolioEditor
+          intro={intro}
+          onIntro={setIntro}
+          value={portfolio}
+          onChange={setPortfolio}
+          busy={fillBusy}
+          onFill={handleFillPortfolio}
+          hasClasses={includedClassIds.length > 0}
         />
-      </section>
+      )}
 
       {/* 6. 이력서 */}
+      {tab === 'resume' && (
       <div className="pt-2">
         <p className="font-black text-base text-on-surface">이력서 내용</p>
         <p className="text-xs text-on-surface-variant mt-1 mb-4">공개 페이지가 이력서 모양으로 만들어집니다. 비워 둔 칸은 페이지에서 자동으로 빠집니다.</p>
@@ -344,8 +415,21 @@ const PortfolioManager = () => {
             ))}
           </div>
         </div>
+        <div className="rounded-xl border border-primary/30 bg-primary/5 p-3 mb-4 flex items-center justify-between gap-3 flex-wrap">
+          <div className="min-w-0">
+            <p className="text-xs font-bold text-on-surface">선택한 클래스로 경력·프로젝트·강점 채우기</p>
+            <p className="text-xs text-on-surface-variant mt-0.5">학력·수상·연락처는 사실과 다를 수 있어 AI가 채우지 않습니다.</p>
+            <div className="mt-1"><AiCreditCost feature="portfolio_intro" /></div>
+          </div>
+          <button type="button" onClick={handleFillResume} disabled={resumeBusy || includedClassIds.length === 0}
+            title={includedClassIds.length === 0 ? '공통 설정 탭에서 클래스를 먼저 선택하세요' : undefined}
+            className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl font-bold text-xs text-primary bg-primary/10 hover:bg-primary/15 transition-colors disabled:opacity-50 shrink-0">
+            {resumeBusy ? <Loader2 size={12} className="animate-spin" /> : <Sparkles size={12} />} AI로 채우기
+          </button>
+        </div>
         <ResumeEditor value={resume} onChange={setResume} />
       </div>
+      )}
 
       {/* 7. 저장 */}
       <div className="flex items-center gap-3 flex-wrap">

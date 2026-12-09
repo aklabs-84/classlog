@@ -3,6 +3,8 @@ import { useParams } from 'react-router-dom';
 import { motion, AnimatePresence } from 'framer-motion';
 import { supabase } from '../lib/supabase';
 import ResumeSheet from '../components/portfolio/ResumeSheet';
+import PortfolioSheet from '../components/portfolio/PortfolioSheet';
+import { normalizePortfolio } from '../lib/portfolioData';
 import { normalizeResume, hasResumeContent } from '../lib/portfolioResume';
 import { GraduationCap, BookOpen, FileText, CalendarRange, X, Loader2, ChevronRight } from 'lucide-react';
 
@@ -42,6 +44,7 @@ interface PublicPortfolioData {
   avatarUrl: string | null;
   intro: string;
   resume?: unknown;
+  portfolio?: unknown;
   stats: {
     classCount: number;
     totalMaterials: number;
@@ -99,6 +102,7 @@ const PortfolioPublic = () => {
   const [data, setData] = useState<PublicPortfolioData | null | undefined>(undefined);
   const [visibility, setVisibility] = useState<'link_only' | 'public'>('public');
   const [openClassId, setOpenClassId] = useState<string | null>(null);
+  const [tab, setTab] = useState<'portfolio' | 'resume'>('portfolio');
 
   useEffect(() => {
     if (!slug) return;
@@ -129,22 +133,71 @@ const PortfolioPublic = () => {
     );
   }
 
-  // 이력서 내용이 채워져 있으면 이력서형 페이지, 비어 있으면 기존 모양 유지
   const resume = normalizeResume(data.resume);
-  if (hasResumeContent(resume)) {
+  const portfolio = normalizePortfolio(data.portfolio);
+  const hasResume = hasResumeContent(resume);
+  // 기존 페이지를 바꾸지 않도록, 포트폴리오 탭 전용 칸(할 수 있는 수업·강점·문의)이 있을 때만 포트폴리오 화면을 쓴다
+  const hasPortfolio = portfolio.offerings.some(o => o.title.trim()) || portfolio.strengths.some(x => x.trim()) || !!portfolio.contact.trim();
+  const resumeClasses = data.classHistory.map(c => ({
+    id: c.id, name: c.name, subject: c.subject,
+    period: formatPeriod(c.startDate, c.endDate) || '', materialCount: c.materialCount ?? 0,
+  }));
+  const switcher = hasPortfolio && hasResume ? (
+    <div className="sticky top-0 z-20 bg-port-cream/95 backdrop-blur border-b border-port-ink/10">
+      <div className="max-w-[1000px] mx-auto px-5 md:px-6 flex gap-1">
+        {([['portfolio', '포트폴리오'], ['resume', '이력서']] as const).map(([k, label]) => (
+          <button key={k} type="button" onClick={() => setTab(k)}
+            className={`px-4 py-3 text-sm font-bold -mb-px border-b-2 ${tab === k ? 'border-port-ink text-port-ink' : 'border-transparent text-port-ink/50 hover:text-port-ink'}`}>{label}</button>
+        ))}
+      </div>
+    </div>
+  ) : null;
+
+  if (hasPortfolio && (tab === 'portfolio' || !hasResume)) {
+    const oc = data.classHistory.find(c => c.id === openClassId) || null;
     return (
       <>
         {visibility === 'link_only' && <meta name="robots" content="noindex" />}
-        <ResumeSheet
+        <PortfolioSheet
           name={data.teacherName}
           avatarUrl={data.avatarUrl}
           intro={data.intro}
-          resume={resume}
+          portfolio={portfolio}
+          header={switcher}
           classes={data.classHistory.map(c => ({
             id: c.id, name: c.name, subject: c.subject,
             period: formatPeriod(c.startDate, c.endDate) || '', materialCount: c.materialCount ?? 0,
+            planTitle: c.plan?.sections.basicInfo.unitTitle || undefined,
+            onOpen: c.plan ? () => setOpenClassId(prev => (prev === c.id ? null : c.id)) : undefined,
           }))}
+          detail={oc?.plan && (
+            <div className="mt-5 border border-port-ink rounded-[12px] p-5 md:p-8 bg-port-card space-y-4">
+              <div className="flex items-start justify-between gap-3">
+                <p className="text-xl font-bold">{oc.plan.sections.basicInfo.unitTitle || oc.name}</p>
+                <button onClick={() => setOpenClassId(null)} aria-label="닫기" className="p-1.5 rounded-lg border border-port-ink/12 shrink-0"><X size={16} /></button>
+              </div>
+              {oc.plan.sections.objectives && <div><p className="text-xs font-bold uppercase text-port-ink/60 mb-1">학습목표</p><p className="text-[15px] leading-[1.7] whitespace-pre-wrap">{oc.plan.sections.objectives}</p></div>}
+              {(oc.plan.sections.activities.intro || oc.plan.sections.activities.development || oc.plan.sections.activities.closing) && (
+                <div className="space-y-1 text-[15px] leading-[1.7]">
+                  <p className="text-xs font-bold uppercase text-port-ink/60 mb-1">활동 흐름</p>
+                  {oc.plan.sections.activities.intro && <p><b>도입 ·</b> {oc.plan.sections.activities.intro}</p>}
+                  {oc.plan.sections.activities.development && <p><b>전개 ·</b> {oc.plan.sections.activities.development}</p>}
+                  {oc.plan.sections.activities.closing && <p><b>정리 ·</b> {oc.plan.sections.activities.closing}</p>}
+                </div>
+              )}
+            </div>
+          )}
         />
+      </>
+    );
+  }
+
+  if (hasResume) {
+    return (
+      <>
+        {visibility === 'link_only' && <meta name="robots" content="noindex" />}
+        {switcher}
+        <ResumeSheet name={data.teacherName} avatarUrl={data.avatarUrl} intro={data.intro} resume={resume} classes={resumeClasses} />
       </>
     );
   }

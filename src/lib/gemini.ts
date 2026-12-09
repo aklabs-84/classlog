@@ -641,6 +641,8 @@ export const lessonPlanSectionsAI  = makeModelWrapper('pro', 'lesson_plan_sectio
 // 완성된 계획서(LessonPlanSections) → 수업 자료 에디터용 교안 초안 생성 전용
 export const materialFromPlanAI    = makeModelWrapper('pro', 'material_from_lesson_plan', true);
 export const portfolioIntroDraftAI = makeModelWrapper('lite',  'portfolio_intro');
+// 포트폴리오·이력서 한 번에 채우기(JSON) — 소개글과 같은 가격표(portfolio_intro) 사용
+export const portfolioFillAI       = makeModelWrapper('lite',  'portfolio_intro', true);
 
 /**
  * 세특/행특 초안 프롬프트 조립 + 생성 (AIAssistant.tsx, AI 코파일럿 세특 작성가 탭 공용)
@@ -2154,6 +2156,72 @@ export async function generatePortfolioIntroDraft(
 
   const result = await portfolioIntroDraftAI.generateContent(prompt);
   return result.response.text().trim();
+}
+
+// ── 강사 포트폴리오/이력서: 선택한 클래스 내용 → 각 칸 초안 (사실 기반, 학생 정보 없음) ──
+
+export interface PortfolioAiContext {
+  classes: { name: string; subject: string }[];
+  materialTitles: string[];   // 발행된 자료 제목 (상위 일부)
+  planTitles: string[];       // 대표 수업계획서 제목/목표
+}
+
+function portfolioContextText(c: PortfolioAiContext): string {
+  return `운영 클래스: ${c.classes.map(x => `${x.name}(${x.subject || '과목 미지정'})`).join(', ') || '없음'}
+수업 자료 제목 예: ${c.materialTitles.slice(0, 40).join(' / ') || '없음'}
+대표 수업계획서: ${c.planTitles.join(' / ') || '없음'}`;
+}
+
+function parseJsonLoose(text: string): any {
+  const t = text.trim().replace(/^```(?:json)?/i, '').replace(/```$/, '').trim();
+  return JSON.parse(t);
+}
+
+/** 포트폴리오 탭: 소개글 + 할 수 있는 수업 + 강점을 한 번에 */
+export async function generatePortfolioFill(ctx: PortfolioAiContext): Promise<{
+  intro: string;
+  offerings: { title: string; desc: string; target: string; format: string }[];
+  strengths: string[];
+}> {
+  const prompt = `교사/강사의 "수업 포트폴리오"(어떤 수업을 해왔고 어떤 수업을 할 수 있는지 소개하는 페이지) 초안을 만듭니다.
+아래 자료에 근거한 내용만 쓰고, 자료에 없는 학교명·수상·경력·숫자는 절대 지어내지 마세요. 과장 없이 신뢰감 있는 톤.
+모르는 항목(대상·시간)은 자료로 추정 가능한 범위에서만 쓰고, 불확실하면 빈 문자열로 둡니다.
+
+${portfolioContextText(ctx)}
+
+JSON 하나만 출력:
+{"intro":"3~5문장 소개글","offerings":[{"title":"수업 이름","desc":"한 줄 설명","target":"대상","format":"시간·인원·진행 방식"}],"strengths":["수업 방식·강점 한 줄"]}
+offerings는 3~5개, strengths는 3~4개.`;
+  const r = await portfolioFillAI.generateContent(prompt);
+  const j = parseJsonLoose(r.response.text());
+  return {
+    intro: typeof j.intro === 'string' ? j.intro : '',
+    offerings: Array.isArray(j.offerings) ? j.offerings : [],
+    strengths: Array.isArray(j.strengths) ? j.strengths.filter((x: unknown) => typeof x === 'string') : [],
+  };
+}
+
+/** 이력서 탭: 경력·프로젝트·강점만 (학력·수상·연락처는 지어낼 수 있어 제외) */
+export async function generateResumeFill(ctx: PortfolioAiContext): Promise<{
+  experience: { title: string; org: string; period: string; items: string[] }[];
+  projects: { title: string; period: string; desc: string }[];
+  strengths: string[];
+}> {
+  const prompt = `교사/강사 이력서의 일부 칸 초안을 만듭니다.
+아래 자료에 근거한 내용만 쓰고, 기관명·기간·수상 등 자료에 없는 사실은 절대 지어내지 마세요. 알 수 없는 org/period는 빈 문자열.
+
+${portfolioContextText(ctx)}
+
+JSON 하나만 출력:
+{"experience":[{"title":"묶음 제목","org":"","period":"","items":["내용 한 줄"]}],"projects":[{"title":"","period":"","desc":"한 줄 설명"}],"strengths":["강점 한 줄"]}
+experience 1~2묶음, projects 2~4개, strengths 3~4개.`;
+  const r = await portfolioFillAI.generateContent(prompt);
+  const j = parseJsonLoose(r.response.text());
+  return {
+    experience: Array.isArray(j.experience) ? j.experience : [],
+    projects: Array.isArray(j.projects) ? j.projects : [],
+    strengths: Array.isArray(j.strengths) ? j.strengths.filter((x: unknown) => typeof x === 'string') : [],
+  };
 }
 
 // ── 아이디어 → 질문형 위저드: 단계별 4지선다 질문 → PRD → PRD 기반 초안 ────────
