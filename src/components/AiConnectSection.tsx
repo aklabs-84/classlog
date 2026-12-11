@@ -163,7 +163,7 @@ const ConnectGuide = ({ newKey }: { newKey: string | null }) => {
                   body: (
                     <>
                       <CopyRow label="연결 주소 (서버 URL 칸)" value={MCP_URL} />
-                      <p>이름 칸에는 <b>classlog</b>처럼 알아볼 이름을 넣어요. 다음 화면으로 가는 버튼이 있으면 눌러 주세요.</p>
+                      <p>이름 칸에 긴 글자가 미리 들어 있으면 <b>지우고 classlogAI</b>를 적어요. 다음 화면으로 가는 버튼이 있으면 눌러 주세요.</p>
                     </>
                   ),
                 },
