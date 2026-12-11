@@ -116,7 +116,6 @@ type TabId = typeof TABS[number]['id'];
 
 const ConnectGuide = ({ newKey }: { newKey: string | null }) => {
   const [tab, setTab] = useState<TabId>('claude');
-  const bearer = newKey ? `Bearer ${newKey}` : null;
   const noKey = '위에서 열쇠를 먼저 만들면 여기에 나와요. (열쇠는 만든 직후에만 볼 수 있어요)';
   const cli = (head: string) => (newKey ? `${head} classlog ${MCP_URL} --header "Authorization: Bearer ${newKey}"` : null);
 
@@ -142,7 +141,8 @@ const ConnectGuide = ({ newKey }: { newKey: string | null }) => {
       <div className="p-4 rounded-2xl border border-surface-container-highest space-y-4">
         {tab === 'claude' && (
           <div className="space-y-4">
-            <p className="text-xs text-on-surface-variant">claude.ai 웹이나 클로드 앱에서 연결해요. <b>4단계, 약 3분</b>이면 끝나요. 무료 계정도 되지만 커넥터는 1개까지예요.</p>
+            <p className="text-xs text-on-surface-variant">claude.ai 웹이나 클로드 앱에서 연결해요. <b>주소만 넣으면</b> 클래스로그AI의 <b>허락 화면</b>이 떠요. 열쇠를 만들 필요가 없고, <b>5단계, 약 3분</b>이면 끝나요. 무료 계정도 되지만 커넥터는 1개까지예요.</p>
+            <Tip>허락한 연결은 아래 <b>열쇠 목록</b>에 나타나고, 90일 뒤 저절로 끝나요. 언제든 목록에서 끌 수 있어요. 예전에 클래스로그 커넥터를 만들었다면 클로드에서 먼저 지우고 새로 추가하세요.</Tip>
             <Stepper
               key="claude"
               steps={[
@@ -159,36 +159,32 @@ const ConnectGuide = ({ newKey }: { newKey: string | null }) => {
                 },
                 {
                   short: '주소 넣기',
-                  title: '이름은 아무거나, 주소는 아래를 붙여 넣으세요',
+                  title: '서버 URL에 아래 주소를, 이름은 알아볼 이름을 넣으세요',
                   body: (
                     <>
-                      <p>이름 칸에는 <b>클래스로그</b>처럼 알아볼 이름을, 주소 칸에는 아래 주소를 넣어요.</p>
-                      <CopyRow label="연결 주소" value={MCP_URL} />
+                      <CopyRow label="연결 주소 (서버 URL 칸)" value={MCP_URL} />
+                      <p>이름 칸에는 <b>classlog</b>처럼 알아볼 이름을 넣어요. 다음 화면으로 가는 버튼이 있으면 눌러 주세요.</p>
                     </>
                   ),
                 },
                 {
-                  short: '로그인 없음 + 열쇠',
-                  title: '인증은 "로그인 없음", 열쇠는 헤더 칸에 넣으세요',
+                  short: '추가하고 연결',
+                  title: '열쇠나 헤더는 넣지 말고 "추가" → "연결"을 누르세요',
                   body: (
                     <>
-                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs">
-                        <p className="px-3 py-2.5 rounded-xl bg-red-500/10 border border-red-500/30">✗ <b>지금 로그인</b><br /><span className="text-on-surface-variant">처음에 이게 골라져 있어요. 이대로면 연결이 안 돼요.</span></p>
-                        <p className="px-3 py-2.5 rounded-xl bg-green-500/10 border border-green-500/30">✓ <b>로그인 없음</b><br /><span className="text-on-surface-variant">이걸 고르세요.</span></p>
-                      </div>
-                      <p>아래쪽 <b>요청 헤더</b>에는 이름 칸과 값 칸에 각각 이걸 넣어요.</p>
-                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                        <CopyRow label="① 이름 칸 (목록 검색칸에 붙여 넣으면 편해요)" value="authorization" />
-                        <CopyRow label="② 값 칸 (Bearer + 한 칸 + 열쇠)" value={bearer} emptyHint={noKey} />
-                      </div>
-                      <Tip>열쇠만 넣으면 안 돼요. 앞에 <b>Bearer</b>와 띄어쓰기 한 칸이 꼭 있어야 해요. 저장하면 값을 다시 볼 수 없으니, 틀렸으면 헤더를 지우고 다시 넣으세요.</Tip>
-                      <Shot src="/ai-connect/claude-3-auth-header.png" alt="인증 로그인 없음 선택과 요청 헤더 입력 칸" caption="🔍 눌러서 크게 보기 — 인증은 로그인 없음, 헤더 이름은 authorization을 고르고 값 칸에 Bearer 열쇠를 넣어요." width={460} />
+                      <p>로그인 방식은 클로드가 알아서 골라 줘요. <b>"로그인 없음"으로 되어 있으면 로그인하는 쪽으로 바꾸세요.</b> 그래야 허락 화면이 떠요.</p>
+                      <Tip><b>기타 옵션</b>의 요청 헤더는 비워 두세요. 목록에 <b>authorization</b>이 없어도 괜찮아요. 이제 쓰지 않아요.</Tip>
                     </>
                   ),
+                },
+                {
+                  short: '허락하기',
+                  title: '클래스로그AI 허락 화면에서 범위를 고르고 "허용"',
+                  body: <p>처음엔 <b>읽기만</b>이 골라져 있어요. 클로드가 새 자료·설문·퀴즈를 만들게 하려면 <b>읽기 + 만들기</b>를 고르세요. 클래스로그AI에 로그인이 안 돼 있으면 로그인 후 이 화면으로 돌아와요.</p>,
                 },
                 {
                   short: '물어보기',
-                  title: '저장하고, 새 대화에서 물어보세요',
+                  title: '새 대화에서 물어보세요',
                   body: (
                     <>
                       <p>아래 문장을 새 대화에 붙여 넣어 보세요. 도구 사용 허락 창이 뜨면 <b>허용</b>을 누르면 돼요.</p>
