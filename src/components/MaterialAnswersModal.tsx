@@ -1,6 +1,6 @@
 import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { Loader2, ArrowLeft, Monitor } from 'lucide-react';
+import { Loader2, ArrowLeft, Monitor, Copy } from 'lucide-react';
 import { supabase } from '../lib/supabase';
 import StudentMaterialPage, { AnswerPreviewMarkdown } from './StudentMaterialPage';
 import type { ActivityLink } from './ActivityLinksButton';
@@ -102,6 +102,7 @@ const MaterialAnswersModal = ({ material, mdComponents, onClose }: Props) => {
   const [fresh, setFresh] = useState<Record<string, number>>({}); // 방금 새로 쓴 학생(id → 시각)
   const seenRef = useRef<Record<string, string> | null>(null);
   const [showEmpty, setShowEmpty] = useState(false);
+  const [copied, setCopied] = useState<{ key: string; msg: string } | null>(null); // '답변 복사' 결과 알림
   const [showCheck, setShowCheckRaw] = useState<boolean>(() => {
     try { return localStorage.getItem('answers-show-check') !== '0'; } catch { return true; }
   });
@@ -356,11 +357,26 @@ const MaterialAnswersModal = ({ material, mdComponents, onClose }: Props) => {
     const w = answeredBy(currentQ.key);
     const no = students.filter(s => !isFilled(valueOf(s.id, currentQ.key)));
     const idx = fields.indexOf(currentQ) + 1;
+    // 답 내용만 한 사람당 한 줄로 복사한다(이름·문항 제목·빈 답은 넣지 않는다)
+    const copyAnswers = async () => {
+      const text = w.map(s => valueOf(s.id, currentQ.key).replace(/\s*\n\s*/g, ' ').trim()).join('\n');
+      let msg = `${w.length}개 복사했어요`;
+      try { await navigator.clipboard.writeText(text); } catch { msg = '복사하지 못했어요. 다시 눌러 주세요'; }
+      setCopied({ key: currentQ.key, msg });
+      setTimeout(() => setCopied(null), 2500);
+    };
     return (
       <div className="max-w-[820px]">
         <p className="text-sm font-bold text-[#6f685c]">{currentQ.group}</p>
         <h2 className="font-serif text-[28px] leading-snug font-bold text-[#1d1b18]">{idx}. {currentQ.label}</h2>
-        <p className="text-[#6f685c] mt-1 mb-6"><b className="text-[#1d1b18] text-xl">{w.length}명</b> 답함 · {no.length}명 아직</p>
+        <div className="flex items-center justify-between gap-3 flex-wrap mt-1 mb-6">
+          <p className="text-[#6f685c]"><b className="text-[#1d1b18] text-xl">{w.length}명</b> 답함 · {no.length}명 아직</p>
+          {!currentQ.checkbox && w.length > 0 && (
+            <button onClick={copyAnswers} className="flex items-center gap-1.5 px-4 py-2 rounded-lg bg-[#2F5240] text-white text-base font-bold hover:bg-[#24402f]">
+              <Copy size={16} />{copied?.key === currentQ.key ? copied.msg : '답변 복사'}
+            </button>
+          )}
+        </div>
         {currentQ.checkbox ? (
           <>
             <div className="flex h-6"><i style={{ width: `${(w.length / Math.max(students.length, 1)) * 100}%` }} className="bg-[#1f7a4d] transition-all" /><i className="flex-1 bg-[#ddd5c6]" /></div>
