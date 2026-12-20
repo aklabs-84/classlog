@@ -83,6 +83,10 @@ interface Options {
   openMaterialById: (id: string | null) => void;
 }
 
+// 끊긴 상태에서 send()하면 REST로 대신 보내져 호출 수가 늘어나므로, 연결돼 있을 때만 보낸다
+const canSend = (channel: ReturnType<typeof supabase.channel>) =>
+  supabase.realtime.isConnected() && channel.state === 'joined';
+
 /** 반환값 watched: 학생 화면에서 "선생님이 보고 있어요" 표시를 띄울지 */
 export const useStudentLive = ({ session, activeTab, setActiveTab, materialId, openMaterialById }: Options) => {
   const [watched, setWatched] = useState(false);
@@ -114,14 +118,15 @@ export const useStudentLive = ({ session, activeTab, setActiveTab, materialId, o
       if (cancelled || !key) return;
       channel = supabase.channel(`live:${key}`, { config: { broadcast: { self: false } } });
       const send = (force = false) => {
+        if (cancelled || !channel || !canSend(channel)) return;
         const state: LiveState = { tab: tabRef.current, scroll: readScroll(lastScrollTarget), fields: readFields(), mat: matRef.current, t: Date.now() };
         const sig = JSON.stringify({ ...state, t: 0 });
         if (!force && sig === lastSent) {
-          channel?.send({ type: 'broadcast', event: 'beat', payload: { t: state.t } });
+          channel.send({ type: 'broadcast', event: 'beat', payload: { t: state.t } });
           return;
         }
         lastSent = sig;
-        channel?.send({ type: 'broadcast', event: 'state', payload: state });
+        channel.send({ type: 'broadcast', event: 'state', payload: state });
       };
       channel
         .on('broadcast', { event: 'request' }, () => send(true))
@@ -131,7 +136,10 @@ export const useStudentLive = ({ session, activeTab, setActiveTab, materialId, o
           watchedTimer = setTimeout(() => setWatched(false), WATCHED_HOLD_MS);
         })
         .subscribe(status => {
-          if (status === 'SUBSCRIBED') timer = setInterval(() => send(), SEND_MS);
+          if (status !== 'SUBSCRIBED' || cancelled) return;
+          // 다시 연결될 때마다 불리므로, 옛 타이머를 먼저 꺼야 겹쳐 쌓이지 않는다
+          clearInterval(timer);
+          timer = setInterval(() => send(), SEND_MS);
         });
     })();
 
@@ -161,7 +169,9 @@ export const useStudentLive = ({ session, activeTab, setActiveTab, materialId, o
       })
       .on('broadcast', { event: 'beat' }, () => { lastBeat = Date.now(); })
       .subscribe(status => {
-        if (status === 'SUBSCRIBED') channel.send({ type: 'broadcast', event: 'request', payload: {} });
+        if (status !== 'SUBSCRIBED') return;
+        channel.send({ type: 'broadcast', event: 'request', payload: {} });
+        ping();
       });
 
     // 탭이 바뀌어 화면이 그려진 뒤에 스크롤·글을 맞춘다
@@ -174,8 +184,9 @@ export const useStudentLive = ({ session, activeTab, setActiveTab, materialId, o
       }
       report(Date.now() - lastBeat < OFFLINE_MS);
     }, 700);
-    const pingTimer = setInterval(() => channel.send({ type: 'broadcast', event: 'watching', payload: {} }), WATCH_PING_MS);
-    channel.send({ type: 'broadcast', event: 'watching', payload: {} });
+    const ping = () => { if (canSend(channel)) channel.send({ type: 'broadcast', event: 'watching', payload: {} }); };
+    const pingTimer = setInterval(ping, WATCH_PING_MS);
+    ping();
 
     return () => {
       clearInterval(applyTimer);
