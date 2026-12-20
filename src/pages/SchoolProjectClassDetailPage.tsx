@@ -102,7 +102,7 @@ const SchoolProjectClassDetailPage = () => {
 
       let teacherName: string | null = null;
       if (cls?.assigned_teacher_id) {
-        const { data: profile } = await supabase.from('profiles').select('full_name').eq('id', cls.assigned_teacher_id).single();
+        const { data: profile } = await supabase.from('teacher_cards').select('full_name').eq('id', cls.assigned_teacher_id).single();
         teacherName = profile?.full_name || null;
       }
       setClassInfo(cls ? { id: cls.id, name: cls.name, teacherName } : null);

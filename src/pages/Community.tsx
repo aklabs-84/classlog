@@ -131,7 +131,7 @@ const Community = () => {
     setLoading(true);
     const { data, error } = await supabase
       .from('community_posts')
-      .select('*, author:profiles(full_name, nickname, avatar_url), comments:community_comments(count)')
+      .select('*, author:teacher_cards(full_name, nickname, avatar_url), comments:community_comments(count)')
       .order('created_at', { ascending: false });
     if (!error && data) setPosts(data as unknown as Post[]);
     setLoading(false);
@@ -148,7 +148,7 @@ const Community = () => {
         const newId = payload.new.id as string;
         const { data } = await supabase
           .from('community_comments')
-          .select('*, author:profiles(full_name, nickname, avatar_url)')
+          .select('*, author:teacher_cards(full_name, nickname, avatar_url)')
           .eq('id', newId)
           .single();
         if (!data) return;
@@ -174,7 +174,7 @@ const Community = () => {
     setCommentsLoading(true);
     const { data, error } = await supabase
       .from('community_comments')
-      .select('*, author:profiles(full_name, nickname, avatar_url)')
+      .select('*, author:teacher_cards(full_name, nickname, avatar_url)')
       .eq('post_id', post.id)
       .order('created_at', { ascending: true });
     if (!error && data) setComments(data as unknown as Comment[]);
@@ -187,7 +187,7 @@ const Community = () => {
     const { data, error } = await supabase
       .from('community_comments')
       .insert({ post_id: selectedPost.id, author_id: user.id, content: commentText.trim() })
-      .select('*, author:profiles(full_name, nickname, avatar_url)')
+      .select('*, author:teacher_cards(full_name, nickname, avatar_url)')
       .single();
     if (!error && data) {
       setComments(prev => [...prev, data as unknown as Comment]);
@@ -217,7 +217,7 @@ const Community = () => {
     const { data, error } = await supabase
       .from('community_comments')
       .insert({ post_id: selectedPost.id, author_id: user.id, parent_id: parentId, content: replyText.trim() })
-      .select('*, author:profiles(full_name, nickname, avatar_url)')
+      .select('*, author:teacher_cards(full_name, nickname, avatar_url)')
       .single();
     if (!error && data) {
       setComments(prev => [...prev, data as unknown as Comment]);
@@ -549,7 +549,7 @@ const WritePostModal = ({ isOpen, onClose, onCreated }: {
     const { data, error } = await supabase
       .from('community_posts')
       .insert({ author_id: user.id, category, title: title.trim(), content: content.trim() })
-      .select('*, author:profiles(full_name, nickname, avatar_url), comments:community_comments(count)')
+      .select('*, author:teacher_cards(full_name, nickname, avatar_url), comments:community_comments(count)')
       .single();
     if (!error && data) {
       if (category === 'bug') {

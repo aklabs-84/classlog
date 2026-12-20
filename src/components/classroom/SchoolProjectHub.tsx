@@ -57,7 +57,7 @@ const SchoolProjectHub = ({ classInfo, onOpenResources, onOpenProjectModal, onSa
         const [{ count }, profileRes] = await Promise.all([
           supabase.from('students').select('*', { count: 'exact', head: true }).eq('class_id', sub.id),
           sub.assigned_teacher_id
-            ? supabase.from('profiles').select('full_name').eq('id', sub.assigned_teacher_id).single()
+            ? supabase.from('teacher_cards').select('full_name').eq('id', sub.assigned_teacher_id).single()
             : Promise.resolve({ data: null }),
         ]);
         return {

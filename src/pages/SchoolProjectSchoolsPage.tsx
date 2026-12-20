@@ -665,7 +665,7 @@ const SchoolProjectSchoolsPage = () => {
 
       const teacherMap: Record<string, string> = {};
       if (teacherIds.length > 0) {
-        const { data: profiles } = await supabase.from('profiles').select('id, full_name').in('id', teacherIds);
+        const { data: profiles } = await supabase.from('teacher_cards').select('id, full_name').in('id', teacherIds);
         (profiles || []).forEach((p: any) => { teacherMap[p.id] = p.full_name; });
       }
 
@@ -909,7 +909,7 @@ const SchoolProjectSchoolsPage = () => {
     if (!profile?.school_code) return;
     (async () => {
       const { data } = await supabase
-        .from('profiles')
+        .from('teacher_cards')
         .select('id, full_name, avatar_url')
         .eq('school_code', profile.school_code)
         .eq('role', 'teacher');
@@ -925,7 +925,7 @@ const SchoolProjectSchoolsPage = () => {
     const timer = setTimeout(async () => {
       const escaped = q.replace(/[%_\\]/g, m => '\\' + m);
       const { data } = await supabase
-        .from('profiles')
+        .from('teacher_cards')
         .select('id, full_name, avatar_url, school_code')
         .eq('role', 'teacher')
         .ilike('full_name', `%${escaped}%`)
