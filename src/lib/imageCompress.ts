@@ -1,3 +1,5 @@
+import { canvasToCompressedBlob } from './canvasBlob';
+
 // 업로드 전 이미지 압축: 긴 변을 maxSide로 줄이고 WebP로 변환한다.
 // GIF(애니메이션)/SVG는 그대로 두고, 변환에 실패하거나 결과가 더 크면 원본을 그대로 반환한다.
 const SKIP_TYPES = ['image/gif', 'image/svg+xml', 'image/webp'];
@@ -21,9 +23,10 @@ export async function compressImageForUpload(file: File, maxSide = 2000, quality
     if (!ctx) return file;
     ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
 
-    const blob = await new Promise<Blob | null>(res => canvas.toBlob(res, 'image/webp', quality));
+    const blob = await canvasToCompressedBlob(canvas, quality);
     if (!blob || blob.size >= file.size) return file;
-    return new File([blob], file.name.replace(/\.[^.]+$/, '') + '.webp', { type: 'image/webp' });
+    const ext = blob.type === 'image/webp' ? '.webp' : '.jpg';
+    return new File([blob], file.name.replace(/\.[^.]+$/, '') + ext, { type: blob.type });
   } catch {
     return file; // HEIC 등 브라우저가 디코딩하지 못하는 형식은 원본 업로드
   }

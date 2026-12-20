@@ -17,8 +17,11 @@ function sign(fileId: string, exp: number): string {
     .digest('hex');
 }
 
-export function createSignedDriveFileUrl(fileId: string, ttlSeconds = 3600): string {
-  const exp = Math.floor(Date.now() / 1000) + ttlSeconds;
+// 만료시각을 3시간 단위로 맞춰, 같은 사진은 한동안 같은 주소가 되게 한다(브라우저가 다시 받지 않도록). 유효시간은 3~6시간
+export const DRIVE_URL_WINDOW = 10800;
+
+export function createSignedDriveFileUrl(fileId: string): string {
+  const exp = (Math.floor(Date.now() / 1000 / DRIVE_URL_WINDOW) + 2) * DRIVE_URL_WINDOW;
   const sig = sign(fileId, exp);
   return `/api/drive-file?id=${encodeURIComponent(fileId)}&exp=${exp}&sig=${sig}`;
 }

@@ -1,3 +1,4 @@
+import { displayImage } from '../../lib/imageUrl';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ChevronLeft, ChevronRight, Camera, Download, Star, Copy, Check, Loader2, Link2, Power, RefreshCw, Trash2, Eye, EyeOff, CheckCircle2, X, MoveRight } from 'lucide-react';
 import JSZip from 'jszip';
@@ -326,7 +327,7 @@ const SchoolGalleryTab = ({ userId, classes }: Props) => {
                       </span>
                     )}
                     {item.file_type === 'image'
-                      ? <img src={item.file_url} alt="" loading="lazy" className={`w-full h-full object-cover ${st === 'hidden' ? 'opacity-40' : ''}`} />
+                      ? <img {...displayImage(item.file_url, 640)} alt="" loading="lazy" className={`w-full h-full object-cover ${st === 'hidden' ? 'opacity-40' : ''}`} />
                       : <span className="text-xs font-bold text-gray-600">🎬 영상</span>}
                     {item.is_featured && <Star className="absolute top-1 right-1 w-4 h-4 text-yellow-400 fill-yellow-400 drop-shadow" />}
                     {st !== 'approved' && <span className={`absolute top-1 left-1 text-[10px] font-bold px-1.5 py-0.5 rounded ${STATUS_CLASS[st]}`}>{STATUS_LABEL[st]}</span>}
@@ -360,7 +361,7 @@ const SchoolGalleryTab = ({ userId, classes }: Props) => {
               <a href={cur.file_url} target="_blank" rel="noopener noreferrer" className="inline-block mt-3 bg-white text-gray-900 rounded-xl px-5 py-3 text-sm font-bold">영상 열기</a>
             </div>
           ) : (
-            <img src={cur.file_url} alt="" className="max-h-[70vh] max-w-full rounded-lg" onClick={e => e.stopPropagation()} />
+            <img {...displayImage(cur.file_url, 1600)} alt="" className="max-h-[70vh] max-w-full rounded-lg" onClick={e => e.stopPropagation()} />
           )}
           <div className="mt-3 text-center text-white text-sm" onClick={e => e.stopPropagation()}>
             {curIdx >= 0 && <span className="text-white/60">{curIdx + 1} / {flat.length} · </span>}

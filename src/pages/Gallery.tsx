@@ -1,3 +1,4 @@
+import { displayImage } from '../lib/imageUrl';
 import { useState, useEffect, useRef, useCallback } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import {
@@ -799,7 +800,7 @@ export default function Gallery() {
             >
               {lightboxItem.file_type === 'image' ? (
                 <img
-                  src={lightboxItem.file_url}
+                  {...displayImage(lightboxItem.file_url, 1600)}
                   alt={lightboxItem.file_name ?? ''}
                   className="max-w-full max-h-[80vh] rounded-xl object-contain"
                 />
@@ -890,7 +891,7 @@ function GalleryCard({
     >
       <div className="relative w-full h-full">
         <img
-          src={item.file_url}
+          {...displayImage(item.file_url, 640)}
           alt={item.file_name ?? ''}
           className="w-full h-full object-cover"
           loading="lazy"

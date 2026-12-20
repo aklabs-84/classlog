@@ -1,3 +1,4 @@
+import { displayImage } from '../lib/imageUrl';
 import { useState, useEffect, useCallback, useMemo } from 'react';
 import { useParams } from 'react-router-dom';
 import JSZip from 'jszip';
@@ -1001,7 +1002,7 @@ const SchoolShareView = () => {
                             {wk.images.map((url, i) => (
                               <img
                                 key={url}
-                                src={url}
+                                {...displayImage(url, 640)}
                                 alt={`${wk.week}${unit} 사진 ${i + 1}`}
                                 loading="lazy"
                                 onClick={() => setLightbox({ urls: wk.images, names: wk.images.map((_, n) => `week${wk.week}_${n + 1}.webp`), index: i })}
@@ -1276,7 +1277,7 @@ const SchoolShareView = () => {
                           className="relative group cursor-pointer rounded-2xl overflow-hidden bg-gray-100 shadow-sm hover:shadow-md transition-all"
                           onClick={() => setLightbox({ urls: allGalleryImgUrls, names: allGalleryImgNames, index: allGalleryImgUrls.indexOf(item.file_url) })}
                         >
-                          <img src={item.file_url} alt={item.caption || item.file_name || '갤러리'} loading="lazy" className="w-full object-cover transition-transform duration-300 group-hover:scale-105" />
+                          <img {...displayImage(item.file_url, 640)} alt={item.caption || item.file_name || '갤러리'} loading="lazy" className="w-full object-cover transition-transform duration-300 group-hover:scale-105" />
                           <div className="absolute inset-0 bg-black/0 group-hover:bg-black/30 transition-all" />
                           <div className="absolute inset-0 flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity">
                             <ZoomIn size={22} className="text-white" />
@@ -1459,7 +1460,7 @@ const SchoolShareView = () => {
               <ChevronLeft size={22} />
             </button>
           )}
-          <img src={lightbox.urls[lightbox.index]} alt="확대 보기" className="max-w-[90vw] max-h-[85vh] object-contain rounded-xl shadow-2xl" onClick={e => e.stopPropagation()} />
+          <img {...displayImage(lightbox.urls[lightbox.index], 1600)} alt="확대 보기" className="max-w-[90vw] max-h-[85vh] object-contain rounded-xl shadow-2xl" onClick={e => e.stopPropagation()} />
           {lightbox.urls.length > 1 && (
             <button className="absolute right-4 w-10 h-10 rounded-full bg-white/10 hover:bg-white/20 flex items-center justify-center text-white transition-colors"
               onClick={e => { e.stopPropagation(); setLightbox(prev => prev ? { ...prev, index: (prev.index + 1) % prev.urls.length } : null); }}

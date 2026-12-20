@@ -1,3 +1,4 @@
+import { canvasToCompressedBlob } from './canvasBlob';
 import { supabase } from './supabase';
 import heic2any from 'heic2any';
 
@@ -327,7 +328,7 @@ export async function compressImage(file: File, quality = 0.85): Promise<Blob> {
   return new Promise((resolve, reject) => {
     const img = new Image();
     const objectUrl = URL.createObjectURL(file);
-    img.onload = () => {
+    img.onload = async () => {
       URL.revokeObjectURL(objectUrl);
       const MAX_SIDE = 1920;
       let { width, height } = img;
@@ -343,18 +344,13 @@ export async function compressImage(file: File, quality = 0.85): Promise<Blob> {
       const ctx = canvas.getContext('2d');
       if (!ctx) return reject(new Error('Canvas not supported'));
       ctx.drawImage(img, 0, 0, width, height);
-      canvas.toBlob(
-        (blob) => {
-          if (!blob) return reject(new Error('Compression failed'));
-          // 줄이지 않았는데 오히려 커졌다면 원본(웹에서 바로 쓰는 형식일 때만)을 그대로 쓴다
-          if (!resized && blob.size >= file.size && ['image/jpeg', 'image/png', 'image/webp'].includes(file.type)) {
-            return resolve(file);
-          }
-          resolve(blob);
-        },
-        'image/webp',
-        quality
-      );
+      const blob = await canvasToCompressedBlob(canvas, quality);
+      if (!blob) return reject(new Error('Compression failed'));
+      // 줄이지 않았는데 오히려 커졌다면 원본(웹에서 바로 쓰는 형식일 때만)을 그대로 쓴다
+      if (!resized && blob.size >= file.size && ['image/jpeg', 'image/png', 'image/webp'].includes(file.type)) {
+        return resolve(file);
+      }
+      resolve(blob);
     };
     img.onerror = reject;
     img.src = objectUrl;

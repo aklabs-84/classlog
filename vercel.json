@@ -1,4 +1,13 @@
 {
+  "images": {
+    "sizes": [640, 1600],
+    "qualities": [75],
+    "formats": ["image/webp"],
+    "minimumCacheTTL": 2678400,
+    "remotePatterns": [
+      { "protocol": "https", "hostname": "mxzhienqaypsammvwssb.supabase.co", "pathname": "/storage/v1/object/public/class-gallery/**" }
+    ]
+  },
   "headers": [
     {
       "source": "/version.json",
