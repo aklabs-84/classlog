@@ -316,7 +316,7 @@ const SchoolShareView = () => {
         }));
       }
 
-      const driveResult = await fetchPublicDriveFolderItems(classId).catch(() => ({ items: [], folders: [] }));
+      const driveResult = await fetchPublicDriveFolderItems(classId, verifiedCode, schoolId).catch(() => ({ items: [], folders: [] }));
       const driveItems = driveResult.items;
 
       // 세특(학급 기록) 데이터

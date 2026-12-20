@@ -6,8 +6,8 @@
 //     → folderId가 실제로 이 교사가 연결한 폴더인지 DB로 확인 후 조회
 //       (서비스 계정은 여러 교사의 폴더를 동시에 공유받으므로, 소유 확인 없이
 //        임의 folderId를 조회하게 하면 다른 교사의 폴더를 엿볼 수 있음)
-//  2) 공개 공유 페이지(비인증): classId
-//     → 학급이 공유 상태(share_enabled / school_project)인지 확인 후,
+//  2) 공개 공유 페이지(비인증): classId + 입장 코드(x-share-code 헤더, 학교 공유는 schoolId 함께)
+//     → DB의 입장 코드 확인 함수(5회 실패 시 잠금)를 통과한 뒤,
 //       클라이언트가 folderId를 넘기지 않고 서버가 DB에서 직접 조회해 신뢰 경계를 지킨다
 
 import { createClient } from '@supabase/supabase-js';
@@ -127,23 +127,32 @@ export default async function handler(req: any, res: any) {
     return res.status(400).json({ error: 'classId is required' });
   }
 
-  const { data: cls } = await supabaseAdmin
-    .from('classes')
-    .select('id, share_enabled, school_project_id')
-    .eq('id', classId)
-    .maybeSingle();
-
-  let isShared = !!cls && (cls.share_enabled === true || cls.school_project_id != null);
-  if (cls && !isShared) {
-    const { data: spc } = await supabaseAdmin
-      .from('school_project_classes')
-      .select('class_id')
-      .eq('class_id', classId)
-      .limit(1)
-      .maybeSingle();
-    isShared = !!spc;
+  // 입장 코드는 주소(URL)에 남지 않도록 헤더로 받는다
+  let code = '';
+  try {
+    code = decodeURIComponent(String(req.headers['x-share-code'] ?? ''));
+  } catch {
+    code = '';
   }
-  if (!isShared) return res.status(403).json({ error: '공유되지 않은 학급입니다.' });
+  if (!code) return res.status(403).json({ error: '입장 코드가 필요합니다.' });
+
+  const schoolId = typeof req.query.schoolId === 'string' ? req.query.schoolId : null;
+  if (schoolId) {
+    if (!/^[a-zA-Z0-9-]+$/.test(schoolId)) return res.status(400).json({ error: 'schoolId is invalid' });
+    const { data: cls } = await supabaseAdmin
+      .from('classes')
+      .select('school_id, is_archived')
+      .eq('id', classId)
+      .maybeSingle();
+    if (!cls || cls.school_id !== schoolId || cls.is_archived) {
+      return res.status(403).json({ error: '공유되지 않은 학급입니다.' });
+    }
+  }
+
+  const { data: verdict, error: verifyError } = schoolId
+    ? await supabaseAdmin.rpc('share_school_verify', { p_school_id: schoolId, p_code: code })
+    : await supabaseAdmin.rpc('share_class_verify', { p_class_id: classId, p_code: code });
+  if (verifyError || !verdict?.[0]?.ok) return res.status(403).json({ error: '입장 코드를 확인할 수 없습니다.' });
 
   const { data: folders } = await supabaseAdmin
     .from('class_gallery_drive_folders')

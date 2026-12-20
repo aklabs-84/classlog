@@ -539,7 +539,7 @@ const ShareClassView = () => {
       setGroupMembersMap(newGroupMembersMap);
 
       // 갤러리 (업로드된 사진 + 구글 드라이브 연동 폴더)
-      const driveResult = await fetchPublicDriveFolderItems(classId).catch(() => ({ items: [], folders: [] }));
+      const driveResult = await fetchPublicDriveFolderItems(classId, verifiedCode).catch(() => ({ items: [], folders: [] }));
       setGalleryItems([...((payload as any).gallery || []), ...driveResult.items.map(driveItemToPublicGalleryItem)]);
       setDriveFolders(driveResult.folders);
 

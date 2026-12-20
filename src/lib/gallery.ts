@@ -208,11 +208,14 @@ export async function fetchDriveFolderItems(folderId: string): Promise<DriveFold
   return data.items ?? [];
 }
 
-// 비인증 공유 페이지(ShareClassView/SchoolShareView)용 — classId만으로 조회
-// 서버가 학급 공유 상태를 확인하고, 연결된 폴더를 DB에서 직접 찾아 조회한다
+// 비인증 공유 페이지(ShareClassView/SchoolShareView)용 — classId + 입장 코드로 조회
+// 서버가 입장 코드를 확인하고, 연결된 폴더를 DB에서 직접 찾아 조회한다
 // folders: 파일이 하나도 없는 빈 폴더도 연동 여부/주차를 알 수 있도록 함께 반환
-export async function fetchPublicDriveFolderItems(classId: string): Promise<PublicDriveFolderResult> {
-  const res = await fetch(`/api/drive-folder?classId=${encodeURIComponent(classId)}`);
+export async function fetchPublicDriveFolderItems(classId: string, code: string, schoolId?: string): Promise<PublicDriveFolderResult> {
+  const school = schoolId ? `&schoolId=${encodeURIComponent(schoolId)}` : '';
+  const res = await fetch(`/api/drive-folder?classId=${encodeURIComponent(classId)}${school}`, {
+    headers: { 'x-share-code': encodeURIComponent(code) },
+  });
   const data = await res.json();
   if (!res.ok) throw new Error(data?.error ?? '구글 드라이브 갤러리 조회에 실패했습니다.');
   return { items: data.items ?? [], folders: data.folders ?? [] };

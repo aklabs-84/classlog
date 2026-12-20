@@ -1,5 +1,6 @@
 import { createClient } from '@supabase/supabase-js';
 import nodemailer from 'nodemailer';
+import { allowRequest } from './_lib/rateLimit.js';
 
 export default async function handler(req: any, res: any) {
   if (req.method !== 'POST') {
@@ -16,8 +17,14 @@ export default async function handler(req: any, res: any) {
   }
 
   const { email } = req.body;
-  if (!email) {
+  if (!email || typeof email !== 'string') {
     return res.status(400).json({ error: 'Email is required' });
+  }
+
+  // 메일 폭탄 방지 — 가입 여부와 상관없이 똑같이 센다
+  const allowed = await allowRequest(req, { name: 'reset-password', perIp: 20, total: 100, email: { value: email, limit: 3 } });
+  if (!allowed) {
+    return res.status(429).json({ error: 'Too many requests' });
   }
 
   const host     = req.headers['x-forwarded-host'] || req.headers.host || 'classlog-ai.vercel.app';

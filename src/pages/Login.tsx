@@ -49,6 +49,10 @@ const Login = () => {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ email: forgotEmail.trim() }),
       });
+      if (res.status === 429) {
+        setForgotError('요청이 너무 많아요. 1시간 뒤에 다시 시도해주세요. 이미 받은 메일이 있는지도 확인해 주세요.');
+        return;
+      }
       if (!res.ok) throw new Error('요청 실패');
       setForgotDone(true);
     } catch {

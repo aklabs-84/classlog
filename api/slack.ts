@@ -1,4 +1,16 @@
 import { createClient } from '@supabase/supabase-js';
+import { allowRequest } from './_lib/rateLimit.js';
+
+// 로그인 없이 호출되는 종류의 1시간 한도 [같은 인터넷 주소, 전체]
+// 학교는 여러 선생님이 인터넷 주소 하나를 함께 쓰므로 가입·신청은 넉넉히 둔다
+const PUBLIC_LIMITS: Record<string, [number, number]> = {
+  'notify': [15, 100],
+  'school-inquiry': [10, 60],
+  'bug-report': [20, 100],
+  'google-signup': [60, 200],
+  'waitlist': [30, 100],
+  'training-request': [30, 100],
+};
 
 async function handleAnnouncement(req: any, res: any) {
   const supabaseUrl    = process.env.VITE_SUPABASE_URL;
@@ -675,6 +687,12 @@ export default async function handler(req: any, res: any) {
   }
 
   const type = req.query?.type;
+  if (typeof type === 'string' && Object.hasOwn(PUBLIC_LIMITS, type)) {
+    const [perIp, total] = PUBLIC_LIMITS[type];
+    if (!(await allowRequest(req, { name: type, perIp, total }))) {
+      return res.status(429).json({ error: '요청이 너무 많아요. 잠시 뒤 다시 시도해 주세요.' });
+    }
+  }
   if (type === 'announcement') return handleAnnouncement(req, res);
   if (type === 'notify') return handleNotify(req, res);
   if (type === 'school-inquiry') return handleSchoolInquiry(req, res);
