@@ -449,6 +449,16 @@ export default function Whiteboard() {
     );
   }
 
+  // 학생이 닫힌(공유 중지) 보드에 들어오면 새 보드 만들기 화면 대신 안내를 보여 준다
+  if (isNewBoard && (fromWbJoin || isAnonymousUser(user))) {
+    return (
+      <div style={{ height: '100vh', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 16, padding: 20, textAlign: 'center', background: '#f3f4f6' }}>
+        <p style={{ fontSize: 16, color: '#374151', lineHeight: 1.6 }}>지금은 들어갈 수 없는 보드예요.<br />선생님께 공유가 켜져 있는지 확인해 주세요.</p>
+        <button onClick={handleStudentExit} style={{ background: '#374151', color: '#fff', border: 'none', borderRadius: 8, padding: '10px 20px', fontSize: 14, fontWeight: 600, cursor: 'pointer' }}>나가기</button>
+      </div>
+    );
+  }
+
   return (
     <div style={{ height: '100vh', display: 'flex', flexDirection: 'column', background: '#f3f4f6', overflow: 'hidden' }}>
       {/* 헤더 */}

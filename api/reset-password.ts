@@ -28,35 +28,21 @@ export default async function handler(req: any, res: any) {
     auth: { autoRefreshToken: false, persistSession: false },
   });
 
-  // 1차: recovery 링크 시도 (기존 비밀번호 있는 계정)
-  let { data: linkData, error: linkError } =
+  // 이미 가입된 계정에만 보낸다. 모르는 이메일에는 계정을 만들지 않는다(승인 초대는 api/invite-user 담당).
+  const { data: linkData, error: linkError } =
     await supabaseAdmin.auth.admin.generateLink({
       type: 'recovery',
       email,
       options: { redirectTo: `${siteUrl}/set-password` },
     });
 
-  let linkType: 'recovery' | 'invite' = 'recovery';
-
-  // recovery 실패 시 → invite 링크로 재시도 (비밀번호 미설정 신규 계정 대응)
   if (linkError) {
-    console.warn('[api/reset-password] recovery failed, trying invite:', linkError.message);
-    const inviteResult = await supabaseAdmin.auth.admin.generateLink({
-      type: 'invite',
-      email,
-      options: { redirectTo: `${siteUrl}/set-password` },
-    });
-    if (inviteResult.error) {
-      // 가입되지 않은 이메일도 보안상 동일한 응답 반환
-      console.warn('[api/reset-password] invite also failed:', inviteResult.error.message);
-      return res.status(200).json({ ok: true });
-    }
-    linkData  = inviteResult.data;
-    linkError = null;
-    linkType  = 'invite';
+    // 가입 여부가 드러나지 않도록 같은 응답
+    console.warn('[api/reset-password] recovery failed:', linkError.message);
+    return res.status(200).json({ ok: true });
   }
 
-  const resetUrl = linkData!.properties?.action_link ?? `${siteUrl}/set-password`;
+  const resetUrl = linkData.properties?.action_link ?? `${siteUrl}/set-password`;
 
   // Gmail 발송
   if (gmailUser && gmailPassword) {
