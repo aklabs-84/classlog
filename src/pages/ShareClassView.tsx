@@ -47,7 +47,7 @@ import { computeFinalMarks } from '../lib/finalSubmission';
 import ResultLinks from '../components/common/ResultLinks';
 import { BoardSearchBox } from '../components/board/BoardLiveBits';
 import { RECENT_MS, useNow, agoLabel } from '../lib/boardLive';
-import QuickOpenLink, { pickQuickOpen } from '../components/common/QuickOpenLink';
+import QuickOpenLink, { pickQuickOpen, listQuickOpenAll } from '../components/common/QuickOpenLink';
 import ShowcaseBoards from '../components/share/ShowcaseBoards';
 import ShowcaseGallery, { type ShowcaseEntry } from '../components/share/ShowcaseGallery';
 import { ShortTextChart } from './tools/SurveyTool';
@@ -784,6 +784,7 @@ const ShareClassView = () => {
         submissionCount: bundles.length,
         picked: !!pickedB,
         target: pickQuickOpen(its),
+        items: listQuickOpenAll(its),
       };
     };
     const groupRowsMap: Record<string, ResultRow[]> = {};

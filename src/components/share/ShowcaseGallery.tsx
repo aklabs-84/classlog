@@ -24,6 +24,8 @@ export interface ShowcaseEntry {
   /** 선생님이 직접 고른 대표작이면 true (아니면 가장 마지막 제출이 자동으로 쓰인다) */
   picked?: boolean;
   target: QuickOpenTarget | null;
+  /** 같은 제출 세트의 링크·파일 전부 (2개 이상일 때 목록으로 보여 줌) */
+  items?: (QuickOpenTarget & { label: string })[];
 }
 
 const openTarget = (t: QuickOpenTarget) => {
@@ -244,7 +246,7 @@ const ShowcaseGallery = ({ entries, pendingNames = [], heading, unitLabel, accen
             </button>
             <div className="p-4 flex flex-col gap-1 flex-1">
               <p className="text-[13px] font-black" style={{ color: accent }}>
-                {e.owner}{e.week ? ` · ${e.week}주차` : ''}{e.picked ? ' · 선생님이 고른 작품' : e.submissionCount > 1 ? ' · 최종' : ''}
+                {e.owner}{e.week ? ` · ${e.week}차시` : ''}{e.picked ? ' · 선생님이 고른 작품' : e.submissionCount > 1 ? ' · 최종' : ''}
               </p>
               <p className="text-lg font-black text-gray-900 leading-snug line-clamp-2">{e.title}</p>
               {e.members && e.members.length > 0 && <p className="text-[14px] font-bold text-gray-500 truncate">{e.members.join(' · ')}</p>}
@@ -300,7 +302,7 @@ const ShowcaseGallery = ({ entries, pendingNames = [], heading, unitLabel, accen
 
             <div className="lg:w-[340px] shrink-0 flex flex-col gap-2 lg:justify-center overflow-y-auto max-h-[38vh] lg:max-h-none">
               <p className="text-[15px] font-black" style={{ color: accentSoft }}>
-                {cur.owner}{cur.week ? ` · ${cur.week}주차` : ''}{cur.picked ? ' · 선생님이 고른 작품' : cur.submissionCount > 1 ? ' · 최종 작품' : ''}
+                {cur.owner}{cur.week ? ` · ${cur.week}차시` : ''}{cur.picked ? ' · 선생님이 고른 작품' : cur.submissionCount > 1 ? ' · 최종 작품' : ''}
               </p>
               <h3 className="text-2xl sm:text-3xl font-black leading-snug" style={{ color: '#fff' }}>{cur.title}</h3>
               {cur.members && cur.members.length > 0 && <p className="text-base font-bold text-white/70">{cur.members.join(' · ')}</p>}
@@ -314,7 +316,25 @@ const ShowcaseGallery = ({ entries, pendingNames = [], heading, unitLabel, accen
                   <LayoutDashboard size={16} aria-hidden /> 협업 보드 보기 · {curBoard.group_name || curBoard.title}
                 </button>
               )}
-              {cur.target && (
+              {cur.items && cur.items.length > 1 && (
+                <div className="mt-2 space-y-2" aria-label="이 작품의 구성">
+                  <p className="text-[14px] font-black text-white/60">이 작품의 구성 · {cur.items.length}개</p>
+                  {cur.items.slice(0, 8).map((it, i) => (
+                    <button
+                      key={i}
+                      type="button"
+                      onClick={() => openTarget(it)}
+                      className="w-full flex items-center gap-3 px-4 min-h-[48px] rounded-xl text-[16px] font-black text-white border border-white/30 hover:bg-white/10 text-left"
+                    >
+                      {it.kind === 'link' ? <Globe size={16} aria-hidden /> : <FileText size={16} aria-hidden />}
+                      <span className="flex-1 truncate">{it.label}</span>
+                      {it.kind === 'link' ? <ExternalLink size={14} aria-hidden /> : <Eye size={14} aria-hidden />}
+                    </button>
+                  ))}
+                  {cur.items.length > 8 && <p className="text-[14px] font-bold text-white/60">외 {cur.items.length - 8}개</p>}
+                </div>
+              )}
+              {cur.target && !(cur.items && cur.items.length > 1) && (
                 <button
                   type="button"
                   onClick={() => openTarget(cur.target!)}

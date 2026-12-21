@@ -42,6 +42,24 @@ export const pickQuickOpen = (
   return { kind: 'link', url: r.link_url as string, name: '', isFinal };
 };
 
+/** 한 작품(제출 세트)의 열 수 있는 항목을 전부 모은다: 링크·파일 각각. 이름은 학생 이름이 새지 않게 일반 이름("링크 1", "파일 1 · pdf")으로 붙인다 */
+export const listQuickOpenAll = (results: QuickOpenSource[]): (QuickOpenTarget & { label: string })[] => {
+  const out: (QuickOpenTarget & { label: string })[] = [];
+  let li = 0, fi = 0;
+  [...results].sort((a, b) => new Date(a.created_at).getTime() - new Date(b.created_at).getTime()).forEach(r => {
+    if (r.file_url && getViewerKind(fileNameOf(r)) !== 'unsupported') {
+      const nm = fileNameOf(r);
+      const ext = nm.includes('.') ? nm.split('.').pop()!.toLowerCase().slice(0, 5) : '';
+      fi += 1;
+      out.push({ kind: 'file', url: r.file_url, name: nm, isFinal: false, label: `파일 ${fi}${ext ? ` · ${ext}` : ''}` });
+    } else if (r.link_url) {
+      li += 1;
+      out.push({ kind: 'link', url: r.link_url, name: '', isFinal: false, label: `링크 ${li}` });
+    }
+  });
+  return out;
+};
+
 /** 카드 아래에 붙는 "바로 열기" 버튼 (카드를 열지 않고 새 탭에서 바로 연다) */
 const QuickOpenLink = ({ target, className = '', compact = false }: { target: QuickOpenTarget | null; className?: string; compact?: boolean }) => {
   if (!target) return null;

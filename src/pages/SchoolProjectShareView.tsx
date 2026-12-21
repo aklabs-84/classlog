@@ -21,7 +21,7 @@ import FullScreenView from '../components/common/FullScreenView';
 import PercentLoader from '../components/common/PercentLoader';
 import { computeFinalMarks } from '../lib/finalSubmission';
 import LinkSaveTip from '../components/common/LinkSaveTip';
-import QuickOpenLink, { pickQuickOpen } from '../components/common/QuickOpenLink';
+import QuickOpenLink, { pickQuickOpen, listQuickOpenAll } from '../components/common/QuickOpenLink';
 import ShowcaseBoards from '../components/share/ShowcaseBoards';
 import ShowcaseGallery, { type ShowcaseEntry } from '../components/share/ShowcaseGallery';
 import { BoardSearchBox } from '../components/board/BoardLiveBits';
@@ -163,6 +163,7 @@ function buildShowcase(students: StudentWithData[], classGroups: ClassGroupInfo[
       submissionCount: rgs.length,
       picked: !!pickedG,
       target: pickQuickOpen(its.map(it => ({ id: it.id, created_at: g.created_at, file_url: it.file_url, link_url: it.link_url, display_name: it.display_name, storage_path: it.storage_path }))),
+      items: listQuickOpenAll(its.map(it => ({ id: it.id, created_at: g.created_at, file_url: it.file_url, link_url: it.link_url, display_name: it.display_name, storage_path: it.storage_path }))),
     };
   };
   const groupRgs = new Map<string, Map<string, ResultGroup>>();
