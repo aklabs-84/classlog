@@ -677,6 +677,12 @@ const StudentDetailDrawer = ({ isOpen, onClose, studentId, fromClassId }: Studen
                                 <div className="flex-1 min-w-0">
                                   <div className="flex items-center gap-1.5 flex-wrap mb-1.5">
                                     {title && <span className="font-bold text-[14px] text-on-surface w-full">{title}</span>}
+                                    {groupItems.some(r => r.status === 'pending') && (
+                                      <span className="text-[14px] font-bold px-1.5 py-0.5 rounded bg-amber-50 text-amber-800 border border-amber-200" title="학교 프로젝트 → 수업 기록 → 결과 제출 링크 탭에서 승인해요">⏳ 승인 대기 · 공유 페이지엔 아직 안 보여요</span>
+                                    )}
+                                    {!groupItems.some(r => r.status === 'pending') && groupItems.some(r => r.status === 'rejected') && (
+                                      <span className="text-[14px] font-bold px-1.5 py-0.5 rounded bg-slate-100 text-slate-600">반려됨</span>
+                                    )}
                                     {groupItems.some(r => r.showcase_pick) && (
                                       <span className="text-[14px] font-bold px-1.5 py-0.5 rounded bg-amber-100 text-amber-700 flex items-center gap-1"><Star size={12} className="fill-amber-500 text-amber-500" />발표회에 보이는 항목 있음</span>
                                     )}

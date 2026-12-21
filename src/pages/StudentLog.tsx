@@ -364,7 +364,7 @@ const StudentLog = () => {
       return next;
     });
   };
-  const [selectedHomeWeek, setSelectedHomeWeek] = useState<number | null>(null);
+  const selectedHomeWeek: number | null = null; // 학생 홈의 차시 바꾸기는 없앴다 (오늘 진행 차시만 보여 줌)
   const [openPrevHistoryIds, setOpenPrevHistoryIds] = useState<Set<string>>(new Set());
   const [historyFilter, setHistoryFilter] = useState<'all' | 'obs' | 'result'>('all');
   const [historyLogs, setHistoryLogs] = useState<any[]>([]);
@@ -412,10 +412,6 @@ const StudentLog = () => {
   const seenBoardSessionIds = useRef(new Set<string>());
   const isFirstQuizPoll = useRef(true);
   const seenQuizSessionIds = useRef(new Set<string>());
-  // 주차 선택 가로 스크롤 칩을 화면 진입 시 1회만 현재 주차 위치로 스크롤하기 위한 플래그
-  const homeWeekScrolledRef = useRef(false);
-  // 홈 상단 "주차 바꾸기" 열림 여부
-  const [homeWeekPickerOpen, setHomeWeekPickerOpen] = useState(false);
   const editLogWeekScrolledRef = useRef(false);
   const resultWeekScrolledRef = useRef(false);
   useEffect(() => { editLogWeekScrolledRef.current = false; }, [editingLogId]);
@@ -481,6 +477,8 @@ const StudentLog = () => {
   }, [activeWeek, editingResult]);
 
   // 오늘 진행 주차가 지정돼 있으면 신규 활동 기록 작성 폼의 주제를 해당 주차로 고정
+  // 공지·전달사항(kind: notice)은 차시가 아니므로 차시 고르기 목록에서 뺀다
+  const weekOnlyPlan = (classResources as any[]).filter(r => r.kind !== 'notice');
   const activeWeekTopic = activeWeek ? classResources.find((r: any) => r.week === activeWeek)?.topic : undefined;
   useEffect(() => {
     if (activeWeekTopic && !title) setTitle(activeWeekTopic);
@@ -1085,6 +1083,9 @@ const StudentLog = () => {
       try {
         const { data: st } = await supabase.rpc('student_class_settings', { p_token: token, p_class_id: classId });
         if (cancelled || !st) return;
+        // 선생님이 수업 시작·종료·차시 변경을 해도 열려 있는 화면에 바로 반영 (이미 받아 오는 값이라 요청 추가 없음)
+        const startedNow = st.today_started_at && new Date(st.today_started_at).toDateString() === new Date().toDateString();
+        setActiveWeek(startedNow ? (st.active_week ?? null) : null);
         let plan = st.weekly_plan;
         if (st.parent_class_id && (!plan || plan.length === 0) && st.parent_weekly_plan?.length > 0) plan = st.parent_weekly_plan;
         if (!Array.isArray(plan) || plan.length === 0) return;
@@ -3130,55 +3131,14 @@ ${recapKeywords ? `\n[오늘 수업 키워드] ${recapKeywords}\n` : ''}${prevRe
 
                   {/* 인사 + 오늘 주차 (주차 바꾸기는 작게) */}
                   <div id="tour-home-greet" className="space-y-1" style={{ wordBreak: 'keep-all' }}>
-                    <p className="text-lg font-black">안녕하세요, {session?.student_name}님</p>
+                    <p className="text-lg font-black">안녕하세요, {session?.student_name}{/님$/.test(session?.student_name || '') ? '' : '님'}</p>
                     <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
                       <p className="text-base font-bold text-on-surface-variant/70">
                         {session?.class_name}
                         {weekInfo ? ` · ${displayWeek}${unit} ${weekInfo.topic}` : ''}
                       </p>
-                      {weeklyPlan.length > 1 && (
-                        <button
-                          onClick={() => setHomeWeekPickerOpen(v => !v)}
-                          className="text-sm font-black text-primary underline underline-offset-4 decoration-2 hover:decoration-primary/50"
-                        >
-                          {homeWeekPickerOpen ? '닫기' : ''+unit+' 바꾸기'}
-                        </button>
-                      )}
                     </div>
                   </div>
-                  {/* 주차 선택 */}
-                  {weeklyPlan.length > 1 && homeWeekPickerOpen && (
-                    <div className="space-y-2">
-                      <p className="text-sm font-black text-on-surface-variant/50 uppercase tracking-widest">{unit} 선택</p>
-                      <div className="flex gap-2 overflow-x-auto pb-1 -mx-0.5 px-0.5 scrollbar-thin">
-                        {weeklyPlan.map(p => {
-                          const isActive = p.week === displayWeek;
-                          const wObs = historyLogs.some(l => norm(l.activity_name || '') === norm(p.topic));
-                          const wRes = results.some(r => r.week_number === p.week);
-                          const allDone = wObs && wRes;
-                          return (
-                            <button
-                              key={p.week}
-                              ref={(el) => {
-                                if (isActive && el && !homeWeekScrolledRef.current) {
-                                  homeWeekScrolledRef.current = true;
-                                  el.scrollIntoView({ behavior: 'auto', inline: 'center', block: 'nearest' });
-                                }
-                              }}
-                              onClick={() => { setSelectedHomeWeek(p.week); setHomeWeekPickerOpen(false); }}
-                              className={`shrink-0 whitespace-nowrap relative flex items-center gap-2 px-4 py-2 rounded-2xl text-sm font-black border-2 transition-all ${
-                                isActive ? 'bg-primary text-white border-primary shadow-md' : 'bg-white text-neutral-500 border-neutral-200 hover:border-primary/40 hover:text-primary'
-                              }`}
-                            >
-                              {allDone && <CheckCircle2 size={14} className={isActive ? 'text-white/80' : 'text-emerald-500'} />}
-                              {p.week}{unit}
-                              <span className={`text-xs font-bold ${isActive ? 'text-white/70' : 'text-neutral-400'}`}>· {p.topic}</span>
-                            </button>
-                          );
-                        })}
-                      </div>
-                    </div>
-                  )}
 
                   {/* 지금 열린 것 알림 띠 (온라인수업·퀴즈) */}
                   {(meetingLive || quizLive) && (
@@ -3470,7 +3430,7 @@ ${recapKeywords ? `\n[오늘 수업 키워드] ${recapKeywords}\n` : ''}${prevRe
                         }`}
                       >
                         <option value="">{unit}를 선택하세요...</option>
-                        {classResources.map((item: any, idx: number) => (
+                        {weekOnlyPlan.map((item: any, idx: number) => (
                           <option key={idx} value={item.topic}>
                             {item.week}{unit}: {item.topic}
                           </option>
@@ -3838,11 +3798,11 @@ ${recapKeywords ? `\n[오늘 수업 키워드] ${recapKeywords}\n` : ''}${prevRe
                             >
                               {isEditing ? (
                                 <div className="space-y-3">
-                                  {classResources.length > 0 && (
+                                  {weekOnlyPlan.length > 0 && (
                                     <div className="space-y-1.5">
                                       <label className="text-xs font-black text-primary uppercase tracking-widest">{unit} 선택</label>
                                       <div className="flex gap-1.5 overflow-x-auto pb-1 -mx-0.5 px-0.5 scrollbar-thin">
-                                        {(classResources as {week: number; topic: string}[]).map(p => {
+                                        {(weekOnlyPlan as {week: number; topic: string}[]).map(p => {
                                           const norm = (s: string) => s.replace(/\s+/g, '').toLowerCase();
                                           const isActive = norm(editLogForm.activity_name) === norm(p.topic);
                                           return (
@@ -4623,8 +4583,8 @@ ${recapKeywords ? `\n[오늘 수업 키워드] ${recapKeywords}\n` : ''}${prevRe
                     <p className="text-sm font-bold text-primary/60">오늘 선생님이 진행 중인 {activeWeek}{unit}로 고정되어 있습니다.</p>
                   )}
                   <div className="flex gap-2 overflow-x-auto pb-1 -mx-0.5 px-0.5 scrollbar-thin">
-                    {(classResources.length > 0
-                      ? classResources.map((r: any) => ({ week: r.week, label: `${r.week}${unit}${r.topic ? `: ${r.topic}` : ''}` }))
+                    {(weekOnlyPlan.length > 0
+                      ? weekOnlyPlan.map((r: any) => ({ week: r.week, label: `${r.week}${unit}${r.topic ? `: ${r.topic}` : ''}` }))
                       : Array.from({ length: 16 }, (_, i) => ({ week: i + 1, label: `${i + 1}${unit}` }))
                     ).map(({ week, label }) => {
                       const weekLocked = !editingResult && !!activeWeek && week !== activeWeek;
@@ -6591,7 +6551,7 @@ ${recapKeywords ? `\n[오늘 수업 키워드] ${recapKeywords}\n` : ''}${prevRe
       {/* 인터랙티브 가이드 투어 */}
       {showGuideModal && (
         <TourGuide
-          steps={getTourSteps(classResources.length > 1, unit)}
+          steps={getTourSteps(false, unit)}
           onClose={handleCloseGuide}
         />
       )}
