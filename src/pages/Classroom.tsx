@@ -1,7 +1,7 @@
 import { createPortal } from 'react-dom';
 import { useState, useEffect, useMemo, useRef, lazy, Suspense } from 'react';
 import { supabase } from '../lib/supabase';
-import { SubmissionChips, ExpandToggle, CopyButton, ImageCopyRow, PickShowcaseButton } from '../components/BoardSubmissionBits';
+import { SubmissionChips, ExpandToggle, CopyButton, ImageCopyRow, PickShowcaseItems } from '../components/BoardSubmissionBits';
 import { BoardSectionPosts } from '../components/board/BoardPostCards';
 import {
   mergeDaySubmissions, boardMemberInfo, fetchGroupNameMap, attachGroupNames, sortBoardPosts,
@@ -5838,7 +5838,7 @@ const Classroom = () => {
                             {idx + 1}번째 제출 · {new Date(sub.created_at).toLocaleTimeString('ko-KR', { hour: '2-digit', minute: '2-digit' })}
                           </p>
                         )}
-                        {!isObs && activeClassId && <div><PickShowcaseButton sub={sub} onDone={() => fetchBoard(activeClassId, true)} /></div>}
+                        {!isObs && activeClassId && <PickShowcaseItems rows={sub._group || [sub]} onDone={() => fetchBoard(activeClassId, true)} />}
                         {sub.text_content && (
                           <div className="space-y-1.5">
                             <div className="flex items-center justify-between gap-2"><p className="text-[10px] font-black text-emerald-600 uppercase tracking-widest">내용</p><CopyButton kind={{ type: 'text', value: sub.text_content }} /></div>

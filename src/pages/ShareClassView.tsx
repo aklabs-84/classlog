@@ -762,17 +762,19 @@ const ShareClassView = () => {
       // 선생님이 고른 대표작이 있으면 그것, 없으면 가장 마지막 제출
       const pickedB = bundles.find((x) => x.items.some((i) => i.showcase_pick));
       const b = pickedB || bundles.find((x) => marks.get(x.id) === 'final') || bundles[0];
-      const img = b.items.map((x) => x.image_urls?.[0] || x.image_url).find(Boolean) || null;
+      // 지정한 항목(글·링크·파일 하나씩)이 있으면 그것들만 모아서 한 작품으로 보여 준다
+      const its = pickedB ? bundles.flatMap((x) => x.items).filter((i) => i.showcase_pick) : b.items;
+      const img = its.map((x) => x.image_urls?.[0] || x.image_url).find(Boolean) || null;
       return {
         id, owner, members,
-        title: b.title || b.items.find((x) => x.display_name)?.display_name || `${owner}의 작품`,
-        text: b.items.find((x) => x.text_content)?.text_content || null,
+        title: b.title || its.find((x) => x.display_name)?.display_name || `${owner}의 작품`,
+        text: its.find((x) => x.text_content && x.result_type !== 'link' && x.result_type !== 'file')?.text_content || null,
         imageUrl: img,
         week: b.week_number,
         submittedAt: b.created_at,
         submissionCount: bundles.length,
         picked: !!pickedB,
-        target: pickQuickOpen(b.items),
+        target: pickQuickOpen(its),
       };
     };
     const groupRowsMap: Record<string, ResultRow[]> = {};

@@ -1,4 +1,5 @@
 import { motion, AnimatePresence } from 'framer-motion';
+import { PickShowcaseItems } from '../BoardSubmissionBits';
 import {
   X, Sparkles, User as UserIcon, BookOpen, Clock, Activity, FileText, CheckCircle2,
   FolderOpen, AlignLeft, Link2, ImageIcon, File, Upload, ExternalLink, Megaphone, MessageSquare, Loader2,
@@ -43,8 +44,6 @@ const StudentDetailDrawer = ({ isOpen, onClose, studentId, fromClassId }: Studen
   const [feedbackResultId, setFeedbackResultId] = useState<string | null>(null);
   const [resultFeedback, setResultFeedback] = useState('');
   const [savingResultFeedback, setSavingResultFeedback] = useState(false);
-  const [pickBusyId, setPickBusyId] = useState<string | null>(null);
-  const [pickError, setPickError] = useState<string | null>(null);
   // 관찰 기록 추가 폼
   const [showObsForm, setShowObsForm] = useState(false);
   const [obsTitle, setObsTitle] = useState('');
@@ -186,25 +185,12 @@ const StudentDetailDrawer = ({ isOpen, onClose, studentId, fromClassId }: Studen
     }
   };
 
-  // 발표회 대표작 지정/해제 (조별 제출이면 조 전체에 적용, 사람마다 1건만 유지)
-  const handleTogglePick = async (items: any[]) => {
-    const first = items[0];
-    if (!first || !studentId) return;
-    const on = !items.some(r => r.showcase_pick);
-    setPickBusyId(first.id);
-    setPickError(null);
-    try {
-      const { error } = await supabase.rpc('set_showcase_pick', { p_result_id: first.id, p_on: on });
-      if (error) throw error;
-      const { data } = await supabase.from('student_results').select('*, teacher_feedback')
-        .eq('student_id', studentId).order('created_at', { ascending: false });
-      if (data) setResults(data);
-    } catch (err) {
-      console.error('showcase pick error:', err);
-      setPickError('대표작을 바꾸지 못했어요. 잠시 뒤 다시 눌러 주세요.');
-    } finally {
-      setPickBusyId(null);
-    }
+  // 발표회 대표작 항목을 바꾼 뒤 이 학생의 제출을 다시 불러온다
+  const refetchResults = async () => {
+    if (!studentId) return;
+    const { data } = await supabase.from('student_results').select('*, teacher_feedback')
+      .eq('student_id', studentId).order('created_at', { ascending: false });
+    if (data) setResults(data);
   };
 
   const handleDeleteResultFeedback = async (groupId: string) => {
@@ -639,7 +625,6 @@ const StudentDetailDrawer = ({ isOpen, onClose, studentId, fromClassId }: Studen
                     </span>
                   </div>
 
-                  {pickError && <p className="text-[14px] font-bold text-red-500">{pickError}</p>}
                   {loading ? (
                     <div className="flex justify-center py-4"><Loader2 size={18} className="animate-spin text-primary" /></div>
                   ) : results.length === 0 ? (
@@ -693,7 +678,7 @@ const StudentDetailDrawer = ({ isOpen, onClose, studentId, fromClassId }: Studen
                                   <div className="flex items-center gap-1.5 flex-wrap mb-1.5">
                                     {title && <span className="font-bold text-[14px] text-on-surface w-full">{title}</span>}
                                     {groupItems.some(r => r.showcase_pick) && (
-                                      <span className="text-[14px] font-bold px-1.5 py-0.5 rounded bg-amber-100 text-amber-700 flex items-center gap-1"><Star size={12} className="fill-amber-500 text-amber-500" />발표회 대표작</span>
+                                      <span className="text-[14px] font-bold px-1.5 py-0.5 rounded bg-amber-100 text-amber-700 flex items-center gap-1"><Star size={12} className="fill-amber-500 text-amber-500" />발표회에 보이는 항목 있음</span>
                                     )}
                                     {groupItems.find(r => r.week_number)?.week_number && (
                                       <span className="text-[14px] font-bold px-1.5 py-0.5 rounded bg-primary/10 text-primary">
@@ -810,15 +795,7 @@ const StudentDetailDrawer = ({ isOpen, onClose, studentId, fromClassId }: Studen
                                   <MessageCircle size={10} /> {teacherFeedback ? '피드백 수정' : '피드백 남기기'}
                                 </button>
                               )}
-                              <button
-                                onClick={() => handleTogglePick(groupItems)}
-                                disabled={pickBusyId === firstItem.id}
-                                title="공유 페이지 발표회 탭에 이 제출을 보여요. 지정하지 않으면 가장 마지막 제출이 보여요."
-                                className={`mt-1.5 ml-3 inline-flex items-center gap-1 text-[14px] font-bold transition-colors disabled:opacity-50 ${groupItems.some(r => r.showcase_pick) ? 'text-amber-700 hover:text-amber-800' : 'text-amber-600 hover:text-amber-700'}`}
-                              >
-                                {pickBusyId === firstItem.id ? <Loader2 size={12} className="animate-spin" /> : <Star size={12} className={groupItems.some(r => r.showcase_pick) ? 'fill-amber-500' : ''} />}
-                                {groupItems.some(r => r.showcase_pick) ? '발표회 대표작 해제' : '발표회 대표작으로 지정'}
-                              </button>
+                              <div className="mt-2"><PickShowcaseItems rows={groupItems} onDone={refetchResults} /></div>
                               {older.length > 0 && (
                                 <div className="mt-2 pt-2 border-t border-slate-200 dark:border-slate-700">
                                   <button
@@ -852,14 +829,7 @@ const StudentDetailDrawer = ({ isOpen, onClose, studentId, fromClassId }: Studen
                                                 <ImageCarousel urls={oImageUrls} alt="이전 제출 이미지" thumbClassName="max-h-16 rounded-lg object-cover hover:opacity-80" />
                                               </div>
                                             )}
-                                            <button
-                                              onClick={() => handleTogglePick(o.groupItems)}
-                                              disabled={pickBusyId === o.groupItems[0].id}
-                                              className="mt-1 inline-flex items-center gap-1 text-[14px] font-bold text-amber-600 hover:text-amber-700 disabled:opacity-50"
-                                            >
-                                              {pickBusyId === o.groupItems[0].id ? <Loader2 size={12} className="animate-spin" /> : <Star size={12} className={o.groupItems.some(r => r.showcase_pick) ? 'fill-amber-500' : ''} />}
-                                              {o.groupItems.some(r => r.showcase_pick) ? '발표회 대표작 해제' : '이 제출을 발표회 대표작으로 지정'}
-                                            </button>
+                                            <div className="mt-1.5"><PickShowcaseItems rows={o.groupItems} onDone={refetchResults} /></div>
                                           </div>
                                         );
                                       })}

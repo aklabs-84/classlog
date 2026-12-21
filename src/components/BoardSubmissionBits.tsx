@@ -53,38 +53,74 @@ export const ExpandToggle = ({ full, onToggle }: { full: boolean; onToggle: () =
   </button>
 );
 
-/** 발표회 대표작 지정/해제 버튼 (선생님 화면 전용). 조별 제출은 조 전체에 적용되고, 사람·조마다 1건만 유지된다 */
-export const PickShowcaseButton = ({ sub, onDone }: { sub: any; onDone: () => Promise<void> | void }) => {
-  const [busy, setBusy] = useState(false);
-  const rows: any[] = sub?._group?.length ? sub._group : [sub];
-  const picked = rows.some((r) => r?.showcase_pick);
-  const toggle = async () => {
-    const id = rows[0]?.id;
-    if (!id) return;
-    setBusy(true);
+/** 한 제출 안의 항목(글·사진·링크·파일)을 하나씩 발표회 대표작으로 지정/해제하는 버튼 줄 (선생님 화면 전용).
+ *  조별 제출은 조원 수만큼 복제된 같은 항목이 함께 지정된다. 여러 개를 지정하면 발표회에 모아서 보인다. */
+export const pickItemLabel = (r: any): string => {
+  if (r.result_type === 'file') return `📎 ${r.display_name || '파일'}`;
+  if (r.result_type === 'image') return `🖼 ${r.display_name || '사진'}`;
+  if (r.result_type === 'link') {
+    let host = r.link_url || '링크';
+    try { host = new URL(r.link_url).hostname.replace(/^www\./, ''); } catch { /* 주소 형식이 아니면 그대로 */ }
+    return `🔗 ${host}`;
+  }
+  const t = String(r.text_content || '').replace(/\s+/g, ' ').trim();
+  return `📝 ${t.length > 14 ? t.slice(0, 14) + '…' : t || '글'}`;
+};
+
+export const dedupePickRows = (rows: any[]): any[] => {
+  const seen = new Set<string>();
+  const out: any[] = [];
+  for (const r of rows) {
+    if (!r || !['text', 'image', 'link', 'file'].includes(r.result_type)) continue;
+    const k = `${r.result_type}|${r.storage_path || r.link_url || r.text_content || r.id}`;
+    if (seen.has(k)) continue;
+    seen.add(k);
+    out.push(r);
+  }
+  return out;
+};
+
+export const PickShowcaseItems = ({ rows, onDone }: { rows: any[]; onDone: () => Promise<void> | void }) => {
+  const [busyId, setBusyId] = useState<string | null>(null);
+  const items = dedupePickRows(rows);
+  if (items.length === 0) return null;
+  const toggle = async (r: any) => {
+    const on = !rows.some((x) => x?.showcase_pick && (x.id === r.id || (x.result_type === r.result_type && (x.storage_path || x.link_url || x.text_content) === (r.storage_path || r.link_url || r.text_content))));
+    setBusyId(r.id);
     try {
-      const { error } = await supabase.rpc('set_showcase_pick', { p_result_id: id, p_on: !picked });
+      const { error } = await supabase.rpc('set_showcase_pick', { p_result_id: r.id, p_on: on });
       if (error) throw error;
       await onDone();
-      appToast(!picked ? '발표회 대표작으로 지정했어요.' : '지정을 풀었어요. 가장 마지막 제출이 자동으로 보여요.');
+      appToast(on ? '발표회에 보이도록 지정했어요.' : '지정을 풀었어요.');
     } catch (e) {
       console.error('showcase pick error:', e);
-      appToast('대표작을 바꾸지 못했어요. 이 반을 관리하는 권한이 있는지 확인해 주세요.');
+      appToast('바꾸지 못했어요. 이 반을 관리하는 권한이 있는지 확인해 주세요.');
     } finally {
-      setBusy(false);
+      setBusyId(null);
     }
   };
   return (
-    <button
-      type="button"
-      onClick={toggle}
-      disabled={busy}
-      title="공유 페이지 발표회 탭에 이 제출을 보여요. 지정하지 않으면 가장 마지막 제출이 보여요."
-      className={`inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border-2 text-sm font-black transition-colors disabled:opacity-50 ${picked ? 'border-amber-400 bg-amber-100 text-amber-800' : 'border-amber-300 bg-white text-amber-700 hover:bg-amber-50'}`}
-    >
-      {busy ? <Loader2 size={15} className="animate-spin" /> : <Star size={15} className={picked ? 'fill-amber-500 text-amber-500' : ''} />}
-      {picked ? '발표회 대표작 (누르면 해제)' : '발표회 대표작으로 지정'}
-    </button>
+    <div className="rounded-2xl border border-amber-200 bg-amber-50/60 p-3 space-y-2">
+      <p className="text-sm font-black text-amber-800 flex items-center gap-1.5"><Star size={14} className="fill-amber-400 text-amber-500" /> 발표회에 보일 항목 고르기 <span className="font-bold text-amber-700/80">(여러 개 가능 · 지정이 없으면 마지막 제출이 보여요)</span></p>
+      <div className="flex flex-wrap gap-2">
+        {items.map((r) => {
+          const picked = rows.some((x) => x?.showcase_pick && x.result_type === r.result_type && (x.storage_path || x.link_url || x.text_content || x.id) === (r.storage_path || r.link_url || r.text_content || r.id));
+          return (
+            <button
+              key={r.id}
+              type="button"
+              onClick={() => toggle(r)}
+              disabled={busyId === r.id}
+              title={picked ? '누르면 지정을 풀어요' : '발표회에 이 항목을 보여요'}
+              className={`inline-flex items-center gap-1.5 max-w-full px-3 py-2 rounded-xl border-2 text-sm font-black transition-colors disabled:opacity-50 ${picked ? 'border-amber-400 bg-amber-200 text-amber-900' : 'border-amber-200 bg-white text-amber-800 hover:bg-amber-50'}`}
+            >
+              {busyId === r.id ? <Loader2 size={14} className="animate-spin shrink-0" /> : <Star size={14} className={`shrink-0 ${picked ? 'fill-amber-500 text-amber-600' : ''}`} />}
+              <span className="truncate max-w-[16rem]">{pickItemLabel(r)}</span>
+            </button>
+          );
+        })}
+      </div>
+    </div>
   );
 };
 

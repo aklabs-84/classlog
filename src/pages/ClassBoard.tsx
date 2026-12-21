@@ -1,7 +1,7 @@
 import { useState, useEffect, useCallback, useMemo, useRef } from 'react';
 import { useParams } from 'react-router-dom';
 import { supabase } from '../lib/supabase';
-import { SubmissionChips, ExpandToggle, CopyButton, ImageCopyRow, PickShowcaseButton } from '../components/BoardSubmissionBits';
+import { SubmissionChips, ExpandToggle, CopyButton, ImageCopyRow, PickShowcaseItems } from '../components/BoardSubmissionBits';
 import {
   mergeDaySubmissions, boardMemberInfo, fetchGroupNameMap, attachGroupNames, sortBoardPosts,
   filterBoardPosts, buildBoardSections, limitSections, useBoardPaging,
@@ -520,7 +520,7 @@ const ClassBoard = () => {
                             {idx + 1}번째 제출 · {new Date(sub.created_at).toLocaleTimeString('ko-KR', { hour: '2-digit', minute: '2-digit' })}
                           </p>
                         )}
-                        {!isObs && <div><PickShowcaseButton sub={sub} onDone={() => fetchData(true)} /></div>}
+                        {!isObs && <PickShowcaseItems rows={sub._group || [sub]} onDone={() => fetchData(true)} />}
                         {sub.text_content && (
                           <div className="space-y-1.5">
                             <div className="flex items-center justify-between gap-2"><p className="text-[10px] font-black text-emerald-600 dark:text-emerald-400 uppercase tracking-widest">내용</p><CopyButton kind={{ type: 'text', value: sub.text_content }} /></div>
