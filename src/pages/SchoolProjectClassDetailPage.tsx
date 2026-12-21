@@ -18,6 +18,7 @@ import {
   Trash2,
   Copy,
   Check,
+  Star,
 } from 'lucide-react';
 import { appConfirm, appToast } from '../lib/appDialog';
 
@@ -67,6 +68,10 @@ const SchoolProjectClassDetailPage = () => {
   const [submitBusy, setSubmitBusy] = useState(false);
   const [pendingResults, setPendingResults] = useState<{ id: string; student_id: string; title: string | null; result_type: string | null; created_at: string; submission_group: string | null }[]>([]);
   const [linkCopied, setLinkCopied] = useState(false);
+  // 발표회 대표작 지정용: 이 반 학생들의 제출 전체
+  type AllResult = { id: string; student_id: string; title: string | null; result_type: string | null; created_at: string; status: string | null; submission_group: string | null; showcase_pick: boolean | null };
+  const [allResults, setAllResults] = useState<AllResult[]>([]);
+  const [pickBusyKey, setPickBusyKey] = useState<string | null>(null);
   const [tab, setTab] = useState<TabKey>('students');
   const [classInfo, setClassInfo] = useState<{ id: string; name: string; teacherName: string | null } | null>(null);
   const [students, setStudents] = useState<StudentRow[]>([]);
@@ -141,8 +146,9 @@ const SchoolProjectClassDetailPage = () => {
       if (studentIds.length > 0) {
         const { data: results } = await supabase
           .from('student_results')
-          .select('id, student_id, created_at, title, result_type, status, submission_group')
+          .select('id, student_id, created_at, title, result_type, status, submission_group, showcase_pick')
           .in('student_id', studentIds);
+        setAllResults((results || []) as AllResult[]);
         setPendingResults((results || []).filter((r: any) => r.status === 'pending').sort((a: any, b: any) => (a.created_at < b.created_at ? 1 : -1)));
         (results || []).forEach((r: any) => {
           if (!resultStatsByStudent[r.student_id]) resultStatsByStudent[r.student_id] = { count: 0, last: null };
@@ -197,6 +203,27 @@ const SchoolProjectClassDetailPage = () => {
     }
     setPendingResults(prev => prev.filter(r => !ids.includes(r.id)));
     appToast(status === 'approved' ? '승인했어요. 공유 페이지에 공개돼요.' : '반려했어요.');
+  };
+
+  // 발표회 대표작 지정/해제 (조별 제출이면 조 전체에 적용, 사람·조마다 1건만 유지)
+  const togglePick = async (key: string, ids: string[], on: boolean) => {
+    setPickBusyKey(key);
+    try {
+      const { error } = await supabase.rpc('set_showcase_pick', { p_result_id: ids[0], p_on: on });
+      if (error) throw error;
+      const sids = students.map(st => st.id);
+      const { data } = await supabase
+        .from('student_results')
+        .select('id, student_id, created_at, title, result_type, status, submission_group, showcase_pick')
+        .in('student_id', sids);
+      if (data) setAllResults(data as AllResult[]);
+      appToast(on ? '발표회 대표작으로 지정했어요.' : '지정을 풀었어요. 가장 마지막 제출이 자동으로 보여요.');
+    } catch (err) {
+      console.error('showcase pick error:', err);
+      appToast('대표작을 바꾸지 못했어요. 이 반을 관리하는 권한이 있는지 확인해 주세요.');
+    } finally {
+      setPickBusyKey(null);
+    }
   };
 
   const handleSaveDates = async () => {
@@ -614,6 +641,63 @@ const SchoolProjectClassDetailPage = () => {
               </div>
             </div>
           )}
+
+          {(() => {
+            // 같은 묶음(한 번에 낸 여러 건·조별 제출)은 한 줄로 합친다
+            const nameMap = new Map(students.map(st => [st.id, st.full_name]));
+            const bundles = new Map<string, { key: string; ids: string[]; owners: string[]; title: string | null; created_at: string; types: Set<string>; picked: boolean; status: string | null }>();
+            allResults.forEach(r => {
+              const key = r.submission_group || r.id;
+              let b = bundles.get(key);
+              if (!b) { b = { key, ids: [], owners: [], title: r.title, created_at: r.created_at, types: new Set(), picked: false, status: r.status }; bundles.set(key, b); }
+              b.ids.push(r.id);
+              const nm = nameMap.get(r.student_id) || '학생';
+              if (!b.owners.includes(nm)) b.owners.push(nm);
+              if (r.result_type) b.types.add(r.result_type);
+              if (r.showcase_pick) b.picked = true;
+              if (r.created_at > b.created_at) b.created_at = r.created_at;
+              if (!b.title && r.title) b.title = r.title;
+            });
+            const list = [...bundles.values()].sort((a, b) => (a.owners[0] || '').localeCompare(b.owners[0] || '', 'ko') || (a.created_at < b.created_at ? 1 : -1));
+            const typeLabel: Record<string, string> = { text: '글', link: '링크', image: '이미지', file: '파일' };
+            const statusLabel = (st: string | null) => st === 'rejected' ? '반려됨' : st === 'pending' ? '승인대기' : '';
+            return (
+              <div>
+                <h2 className="text-sm font-black mb-1 flex items-center gap-1.5"><Star size={14} /> 발표회 대표작 지정 ({list.length})</h2>
+                <p className="text-xs text-on-surface-variant mb-2 leading-relaxed">
+                  공유 페이지 발표회 탭에는 사람(조)마다 작품 1개가 보여요. 지정하지 않으면 가장 마지막에 낸 제출이 보이고, 별을 눌러 지정하면 그 제출이 대신 보여요. 같은 사람(조)에서 다른 제출을 지정하면 앞의 지정은 자동으로 풀려요.
+                </p>
+                {list.length === 0 ? (
+                  <p className="text-sm text-on-surface-variant py-6 text-center rounded-xl border border-dashed border-surface-container-high">아직 제출된 결과가 없어요.</p>
+                ) : (
+                  <div className="space-y-2">
+                    {list.map(b => (
+                      <div key={b.key} className={`flex items-center gap-3 p-3 rounded-xl border ${b.picked ? 'border-amber-300 bg-amber-50' : 'border-surface-container-high'}`}>
+                        <div className="flex-1 min-w-0">
+                          <p className="text-sm font-black truncate">
+                            {b.owners.length > 3 ? `${b.owners.slice(0, 3).join(', ')} 외 ${b.owners.length - 3}명` : b.owners.join(', ')}
+                            {b.picked && <span className="ml-2 text-xs font-bold text-amber-700">발표회 대표작</span>}
+                          </p>
+                          <p className="text-xs text-on-surface-variant truncate">
+                            {b.title || '제목 없음'} · {[...b.types].map(t => typeLabel[t] || t).join('·')} · {new Date(b.created_at).toLocaleString('ko-KR', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' })}
+                            {statusLabel(b.status) ? ` · ${statusLabel(b.status)}` : ''}
+                          </p>
+                        </div>
+                        <button
+                          onClick={() => togglePick(b.key, b.ids, !b.picked)}
+                          disabled={pickBusyKey === b.key}
+                          className={`shrink-0 inline-flex items-center gap-1.5 px-3 py-2 rounded-lg text-sm font-bold border disabled:opacity-50 ${b.picked ? 'border-amber-300 text-amber-700 bg-white' : 'border-surface-container-high text-on-surface-variant hover:text-amber-700'}`}
+                        >
+                          {pickBusyKey === b.key ? <Loader2 size={14} className="animate-spin" /> : <Star size={14} className={b.picked ? 'fill-amber-500 text-amber-500' : ''} />}
+                          {b.picked ? '지정 해제' : '대표작으로 지정'}
+                        </button>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+            );
+          })()}
 
           <div>
             <h2 className="text-sm font-black mb-2">승인 기다리는 결과 ({groups.length})</h2>
