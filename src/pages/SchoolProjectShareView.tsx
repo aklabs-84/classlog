@@ -2233,41 +2233,17 @@ const SchoolProjectShareView = () => {
         })}
       </section>
 
-      {/* 클래스로그 홍보 CTA */}
-      <div className="max-w-5xl mx-auto px-5 sm:px-6 pt-12 pb-10 print:hidden">
-        <motion.div
-          initial={reduceMotion ? undefined : { opacity: 0, y: 20 }}
-          whileInView={reduceMotion ? undefined : { opacity: 1, y: 0 }}
-          viewport={{ once: true, margin: '-60px' }}
-          transition={{ duration: 0.5, ease: 'easeOut' }}
-          className="relative overflow-hidden rounded-2xl px-5 py-6 sm:px-8 sm:py-9 text-center bg-gray-900">
-          <div className="relative">
-            <div className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full mb-3 bg-white/10">
-              <Sparkles size={12} style={{ color: theme.from }} />
-              <span className="text-[13px] font-black" style={{ color: theme.from }}>클래스로그 AI</span>
-            </div>
-            <h2 className="text-xl sm:text-2xl font-black mb-2 tracking-tight text-white">
-              이런 학급 공유 페이지, 우리 학교도 만들어볼까요?
-            </h2>
-            <p className="text-[15px] mb-5 text-gray-400">
-              학급 관리부터 학생 결과 공유, AI 세특 작성까지 — 클래스로그 AI 하나로 끝냅니다
-            </p>
-            <div className="flex flex-wrap items-center justify-center gap-2 mb-5">
-              {['학교·학급 그룹 관리', '학생 활동 기록 자동 정리', 'AI 세특 초안 생성'].map(item => (
-                <span key={item} className="flex items-center gap-1.5 text-[13px] font-bold px-3 py-1 rounded-full bg-white/5 text-gray-300">
-                  <CheckCircle2 size={13} style={{ color: theme.from }} /> {item}
-                </span>
-              ))}
-            </div>
-            <a
-              href="/"
-              className="inline-flex items-center gap-2 px-6 py-3 rounded-xl text-[15px] font-black text-white transition-all active:scale-95 shadow-lg hover:brightness-110"
-              style={{ background: theme.from }}
-            >
-              무료로 시작하기 <ArrowRight size={16} />
-            </a>
-          </div>
-        </motion.div>
+      {/* 클래스로그 홍보 (작게) */}
+      <div className="max-w-5xl mx-auto px-5 sm:px-6 pt-10 pb-6 print:hidden">
+        <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 rounded-xl border border-gray-200 bg-white px-4 py-3">
+          <p className="flex items-center gap-2 text-sm font-bold text-gray-600 min-w-0">
+            <Sparkles size={14} style={{ color: theme.from }} className="shrink-0" />
+            <span>이런 학급 공유 페이지, 우리 학교도 만들어 보세요 · 클래스로그 AI</span>
+          </p>
+          <a href="/" className="inline-flex items-center gap-1 text-sm font-black shrink-0 hover:opacity-80" style={{ color: theme.from }}>
+            자세히 보기 <ArrowRight size={14} />
+          </a>
+        </div>
       </div>
 
       <footer className="text-center py-4 text-sm text-gray-300">
