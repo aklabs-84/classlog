@@ -7,6 +7,7 @@ import RecapKeywordsEditor from '../components/classroom/RecapKeywordsEditor';
 import { createPortal } from 'react-dom';
 import { useParams, useNavigate } from 'react-router-dom';
 import { supabase } from '../lib/supabase';
+import { toUnitLabel } from '../lib/unitLabel';
 import { useAuth } from '../lib/auth';
 import SchoolProjectSurveyTab from '../components/classroom/SchoolProjectSurveyTab';
 import ProjectTeacherStatus from '../components/classroom/ProjectTeacherStatus';
@@ -263,6 +264,7 @@ const SchoolProjectSchoolsPage = () => {
   const [planSaving, setPlanSaving] = useState(false);
   const [selectedSchoolId, setSelectedSchoolId] = useState<string>('all');
   const [customFlags, setCustomFlags] = useState<Record<string, boolean>>({});
+  const [classUnits, setClassUnits] = useState<Record<string, string>>({});
   const [planView, setPlanView] = useState<'status' | 'edit'>('status');
   const [planToast, setPlanToast] = useState<{ msg: string; type: 'success' | 'error' } | null>(null);
   const [planMaterials, setPlanMaterials] = useState<ImportableMaterial[]>([]);
@@ -316,15 +318,18 @@ const SchoolProjectSchoolsPage = () => {
       setPlanTarget('common');
       const classIds = schools.flatMap(sc => [...(sc.rootClassId ? [sc.rootClassId] : []), ...sc.classes.map(c => c.id)]);
       if (classIds.length > 0) {
-        const { data: rows } = await supabase.from('classes').select('id, weekly_plan, weekly_plan_custom').in('id', classIds);
+        const { data: rows } = await supabase.from('classes').select('id, weekly_plan, weekly_plan_custom, unit_label').in('id', classIds);
         const map: Record<string, WeeklyPlanItem[]> = {};
         const flags: Record<string, boolean> = {};
-        (rows || []).forEach((r: any) => { map[r.id] = r.weekly_plan || []; flags[r.id] = !!r.weekly_plan_custom; });
+        const units: Record<string, string> = {};
+        (rows || []).forEach((r: any) => { map[r.id] = r.weekly_plan || []; flags[r.id] = !!r.weekly_plan_custom; units[r.id] = r.unit_label || ''; });
+        setClassUnits(units);
         setClassPlans(map);
         setCustomFlags(flags);
       } else {
         setClassPlans({});
         setCustomFlags({});
+        setClassUnits({});
       }
     } finally {
       setPlanLoading(false);
@@ -498,8 +503,10 @@ const SchoolProjectSchoolsPage = () => {
     const schoolFixed = !!(scopeSchool && isCustomSchool(scopeSchool));
     const basePlan = schoolFixed ? (classPlans[scopeSchool!.rootClassId!] || []) : commonPlan;
     const customClasses = schoolFixed
-      ? allClasses.filter(c => !samePlan(classPlans[c.id] || [], basePlan))
+      ? allClasses.filter(c => (classPlans[c.id] || []).length > 0 && !samePlan(classPlans[c.id] || [], basePlan))
       : allClasses.filter(c => isCustomOf(c.id, classPlans, customFlags, commonPlan));
+    const unitIds = allClasses.map(c => c.id);
+    const unit = toUnitLabel(unitIds.length > 0 && unitIds.every(id => classUnits[id] === '차시') ? '차시' : '주차');
     const weekSet = new Set<number>(basePlan.map(p => p.week));
     customClasses.forEach(c => (classPlans[c.id] || []).forEach(p => weekSet.add(p.week)));
     const weeks = Array.from(weekSet).sort((a, b) => a - b).map(week => {
@@ -507,20 +514,21 @@ const SchoolProjectSchoolsPage = () => {
       const diffs = customClasses.flatMap(c => {
         const item = (classPlans[c.id] || []).find(p => p.week === week);
         if (JSON.stringify(item ?? null) === JSON.stringify(base ?? null)) return [];
-        return [{ classId: c.id, className: c.name, schoolName: c.schoolName, topic: item ? (item.topic || '(주제 없음)') : '(이 주차 없음)' }];
+        return [{ classId: c.id, className: c.name, schoolName: c.schoolName, topic: item ? (item.topic || '(주제 없음)') : `(이 ${unit} 없음)` }];
       });
       return { week, base, diffs };
     });
-    return { totalClasses: allClasses.length, customClasses, weeks, basePlan, schoolFixed, scopeSchool };
-  }, [visibleSchools, activeSchoolId, schools, classPlans, commonPlan, customFlags]);
+    return { totalClasses: allClasses.length, customClasses, weeks, basePlan, schoolFixed, scopeSchool, unit };
+  }, [classUnits, visibleSchools, activeSchoolId, schools, classPlans, commonPlan, customFlags]);
 
   // 주차 삭제 / 계획 전체 삭제 (선택한 범위: 전체=공통 계획, 학교=그 학교 전체 반)
   const handleDeletePlanWeeks = async (week: number | 'all') => {
     const sc = planStatus.scopeSchool;
     const scopeLabel = sc ? `'${sc.name}' 전체 반` : '공통 계획';
+    const un = planStatus.unit;
     const msg = week === 'all'
-      ? (sc ? `${scopeLabel}의 주차별 계획을 모두 삭제할까요?` : `공통 계획의 주차를 모두 삭제할까요? 개별로 고정된 반·학교는 그대로 남습니다.`)
-      : (sc ? `${scopeLabel}에서 ${week}주차를 삭제할까요?` : `공통 계획에서 ${week}주차를 삭제할까요? 개별로 고정된 반·학교는 그대로 남습니다.`);
+      ? (sc ? `${scopeLabel}의 주차별 계획을 모두 삭제할까요?` : `공통 계획의 ${un}를 모두 삭제할까요? 개별로 고정된 반·학교는 그대로 남습니다.`)
+      : (sc ? `${scopeLabel}에서 ${week}${un}를 삭제할까요?` : `공통 계획에서 ${week}${un}를 삭제할까요? 개별로 고정된 반·학교는 그대로 남습니다.`);
     if (!await appConfirm(msg)) return;
     const base = planStatus.basePlan;
     const nextPlan = week === 'all' ? [] : base.filter(p => p.week !== week).map((p, i) => ({ ...p, week: i + 1 }));
@@ -530,7 +538,7 @@ const SchoolProjectSchoolsPage = () => {
       else await persistCommonPlan(nextPlan);
       if ((sc && planTarget === `school:${sc.id}`) || (!sc && planTarget === 'common')) setWeeklyPlan(nextPlan);
       setPlanToast({
-        msg: week === 'all' ? `${scopeLabel}의 주차별 계획을 모두 삭제했습니다` : `${scopeLabel}에서 ${week}주차를 삭제했습니다 (뒤 주차 번호는 앞으로 당겨졌어요)`,
+        msg: week === 'all' ? `${scopeLabel}의 주차별 계획을 모두 삭제했습니다` : `${scopeLabel}에서 ${week}${un}를 삭제했습니다 (뒤 ${un} 번호는 앞으로 당겨졌어요)`,
         type: 'success',
       });
     } catch (err) {
@@ -1269,7 +1277,7 @@ const SchoolProjectSchoolsPage = () => {
                 : 'border-transparent text-on-surface-variant hover:text-on-surface'
             }`}
           >
-            {tab.label}
+            {tab.key === 'plan' ? `${planStatus.unit}별 계획` : tab.label}
             {tab.key === 'teachers' && joinRequests.length > 0 && (
               <span className="ml-1.5 inline-flex min-w-[18px] h-[18px] px-1 items-center justify-center rounded-full bg-amber-500 text-white text-[10px] font-black">
                 {joinRequests.length}
@@ -1817,13 +1825,13 @@ const SchoolProjectSchoolsPage = () => {
               </div>
 
               {planStatus.weeks.length === 0 ? (
-                <p className="text-sm text-on-surface-variant/60 text-center py-10">아직 등록된 주차별 계획이 없습니다. '편집'에서 추가해 주세요.</p>
+                <p className="text-sm text-on-surface-variant/60 text-center py-10">아직 등록된 {planStatus.unit}별 계획이 없습니다. '편집'에서 추가해 주세요.</p>
               ) : (
                 <div className="space-y-2">
                   {planStatus.weeks.map(w => (
                     <div key={w.week} className="surface-card p-4 border border-surface-container-high space-y-2">
                       <div className="flex items-center gap-2">
-                        <span className="text-[11px] font-black px-2 py-1 rounded-full bg-primary/10 text-primary shrink-0">{w.week}주차</span>
+                        <span className="text-[11px] font-black px-2 py-1 rounded-full bg-primary/10 text-primary shrink-0">{w.week}{planStatus.unit}</span>
                         <span className="text-sm font-bold text-on-surface flex-1 min-w-0 truncate">{w.base ? (w.base.topic || '(주제 없음)') : '(공통 계획 없음)'}</span>
                         {w.diffs.length === 0 ? (
                           <span className="text-[11px] font-black px-2 py-1 rounded-full bg-primary/10 text-primary shrink-0">공통</span>
@@ -1835,7 +1843,7 @@ const SchoolProjectSchoolsPage = () => {
                             type="button"
                             disabled={planSaving}
                             onClick={() => handleDeletePlanWeeks(w.week)}
-                            title={`${w.week}주차 삭제`}
+                            title={`${w.week}${planStatus.unit} 삭제`}
                             className="p-1.5 rounded-lg text-on-surface-variant/50 hover:text-red-500 hover:bg-red-50 transition-all shrink-0 disabled:opacity-50"
                           >
                             <Trash2 size={14} />
@@ -1982,7 +1990,7 @@ const SchoolProjectSchoolsPage = () => {
                         <GripVertical size={16} />
                       </button>
                       <span className={`text-[11px] font-black px-2 py-1 rounded-full shrink-0 ${item.kind === 'notice' ? 'text-amber-700 bg-amber-100' : 'text-primary bg-primary/10'}`}>
-                        {item.kind === 'notice' ? '공지' : `${idx + 1}주차`}
+                        {item.kind === 'notice' ? '공지' : `${idx + 1}${planStatus.unit}`}
                       </span>
                       <input
                         type="text"
@@ -2006,7 +2014,7 @@ const SchoolProjectSchoolsPage = () => {
                     <div className="flex items-center gap-2 flex-wrap">
                       <span className="text-xs font-black text-on-surface-variant">종류</span>
                       <div className="inline-flex rounded-lg bg-surface-container p-0.5">
-                        {([['week', '주차 수업'], ['notice', '공지·전달사항']] as const).map(([k, l]) => (
+                        {([['week', `${planStatus.unit} 수업`], ['notice', '공지·전달사항']] as const).map(([k, l]) => (
                           <button key={k} type="button" onClick={() => setPlanKind(idx, k)}
                             className={`px-2.5 py-1 rounded-md text-[11px] font-black transition-all ${(item.kind === 'notice') === (k === 'notice') ? 'bg-primary text-white' : 'text-on-surface-variant hover:text-primary'}`}>{l}</button>
                         ))}
@@ -2151,7 +2159,7 @@ const SchoolProjectSchoolsPage = () => {
                   onClick={() => setWeeklyPlan(prev => { const w = prev.filter(x => x.kind !== 'notice'); const n = prev.filter(x => x.kind === 'notice'); const g = w.length ? w[w.length - 1].group : undefined; return [...w, { week: w.length + 1, topic: '', url: '', requires_result: true, requires_activity: true, group: g }, ...n]; })}
                   className="flex-1 py-3 rounded-xl border-2 border-dashed border-surface-container-high hover:border-primary/40 text-sm font-bold text-on-surface-variant/60 hover:text-primary transition-all flex items-center justify-center gap-1.5"
                 >
-                  <Plus size={16} /> 주차 추가
+                  <Plus size={16} /> {planStatus.unit} 추가
                 </button>
                 <button
                   onClick={() => setWeeklyPlan(prev => [...prev, { week: prev.length + 1, topic: '', url: '', kind: 'notice', requires_result: false, requires_activity: false }])}
@@ -2167,7 +2175,7 @@ const SchoolProjectSchoolsPage = () => {
                 className="w-full py-3 rounded-xl text-sm font-bold text-white bg-primary hover:bg-primary-dim disabled:opacity-50 transition-all flex items-center justify-center gap-1.5"
               >
                 {planSaving ? <Loader2 size={15} className="animate-spin" /> : <Save size={15} />}
-                {planTarget === 'common' ? '공통 주차별 계획 저장' : schoolOfTarget(planTarget) ? '이 학교 전체 반에 저장' : '이 반의 주차별 계획 저장'}
+                {planTarget === 'common' ? `공통 ${planStatus.unit}별 계획 저장` : schoolOfTarget(planTarget) ? '이 학교 전체 반에 저장' : `이 반의 ${planStatus.unit}별 계획 저장`}
               </button>
             </>
           )}
