@@ -5556,7 +5556,8 @@ const Classroom = () => {
         )}
 
         {isTeacherShareQRModalOpen && classInfo && (
-          <div className="fixed inset-0 z-[1000] flex items-center justify-center p-6 bg-on-surface/40 backdrop-blur-sm" onClick={() => setIsTeacherShareQRModalOpen(false)}>
+          <div className="fixed inset-0 z-[1000] overflow-y-auto bg-on-surface/40 backdrop-blur-sm" onClick={() => setIsTeacherShareQRModalOpen(false)}>
+           <div className="min-h-full flex items-center justify-center p-6">
             <motion.div initial={{ opacity: 0, scale: 0.9 }} animate={{ opacity: 1, scale: 1 }} className="w-full max-w-sm bg-surface-container-lowest p-8 rounded-2xl text-center space-y-6 relative shadow-lg border border-slate-200 dark:border-slate-700" onClick={e => e.stopPropagation()}>
               <button onClick={() => setIsTeacherShareQRModalOpen(false)} className="absolute top-6 right-6 p-2 rounded-full hover:bg-surface-container transition-all"><X size={22} /></button>
               <div className="space-y-2">
@@ -5584,6 +5585,7 @@ const Classroom = () => {
                 }}
               />
             </motion.div>
+           </div>
           </div>
         )}
 
