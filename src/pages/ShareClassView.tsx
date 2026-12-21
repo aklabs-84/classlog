@@ -38,6 +38,8 @@ import {
   BarChart2,
   Home,
   Presentation,
+  LayoutGrid,
+  List as ListIcon,
 } from 'lucide-react';
 import ResultFileActions from '../components/common/ResultFileActions';
 import PercentLoader from '../components/common/PercentLoader';
@@ -421,6 +423,8 @@ const ShareClassView = () => {
   const [weekFilter, setWeekFilter] = useState<number | 'all'>('all');
   const [showcaseMode, setShowcaseMode] = useState<'group' | 'individual' | null>(null);
   const [resultsViewMode, setResultsViewMode] = useState<'student' | 'group'>('student');
+  // 학생별 보기: 표(기본) / 격자
+  const [resultsLayout, setResultsLayout] = useState<'table' | 'grid'>('table');
   const [resultSearch, setResultSearch] = useState('');
   const [modalGroupId, setModalGroupId] = useState<string | null>(null);
   const [galleryShown, setGalleryShown] = useState(40);
@@ -755,7 +759,10 @@ const ShareClassView = () => {
     });
   }, [groupsWithMembers, groupResultsMap, submittedGroups, searchWords, matchesSearch]);
   const totalObs = filteredData.reduce((a, sd) => a + sd.obs.length, 0);
-  const totalResults =filteredData.reduce((a, sd) => a + sd.results.length, 0);
+  // 제출 건수: 링크·파일·글을 낱개로 세지 않고 '제출 묶음' 기준. 조별 제출은 조원 수만큼 복사돼 있어 한 번만 센다
+  const totalSubmissions =
+    filteredData.reduce((a, sd) => a + bundleRows(sd.results.filter((r) => !(r.is_group_submission && r.group_id))).length, 0) +
+    Object.values(groupResultsMap).reduce((a, rows) => a + bundleRows(rows).length, 0);
   const activeCount = filteredData.filter((sd) => sd.obs.length > 0 || sd.results.length > 0).length;
   const totalObsAll = studentData.reduce((a, sd) => a + sd.obs.length, 0);
 
@@ -1119,13 +1126,14 @@ const ShareClassView = () => {
           >
             <div className="flex items-start justify-between gap-3 mb-3">
               <p className="text-lg font-bold" style={{ color: '#ffb4a8' }}>선생님 공유 보기</p>
-              <a href="/" className="hidden sm:flex items-center gap-1.5 px-3 py-1.5 rounded-full border border-white/25 hover:bg-white/10 transition-colors shrink-0">
-                <Sparkles size={14} />
-                <span className="text-lg font-bold text-white/90">Powered by 클래스로그 AI</span>
+              <a href="/" className="hidden sm:flex items-center gap-1.5 px-2.5 py-1 rounded-full border border-white/20 hover:bg-white/10 transition-colors shrink-0">
+                <Sparkles size={11} />
+                <span className="text-xs font-semibold text-white/70">Powered by 클래스로그 AI</span>
               </a>
             </div>
             <h1 className="text-4xl sm:text-5xl font-black leading-[1.25] tracking-tight mb-3" style={{ color: '#fff' }}>
-              {classInfo?.name}{classInfo?.subject ? ` · ${classInfo.subject}` : ''}
+              {classInfo?.name}
+              {classInfo?.subject && <span className="text-2xl sm:text-3xl font-bold" style={{ color: 'rgba(255,255,255,0.55)' }}>{` · ${classInfo.subject}`}</span>}
             </h1>
             <div className="flex items-center gap-4 text-lg flex-wrap text-slate-300">
               <span>{studentData.length}명의 학생이 참여 중</span>
@@ -1140,7 +1148,7 @@ const ShareClassView = () => {
               const stats = [
                 { key: 'results' as const, label: '학생', value: studentData.length, unit: '명' },
                 { key: 'results' as const, label: `활동 참여 (${activeCount}/${studentData.length}명)`, value: participationRate, unit: '%' },
-                ...(hasResultsTab ? [{ key: 'results' as const, label: '결과 확인', value: totalResults, unit: '건' }] : []),
+                ...(hasResultsTab ? [{ key: 'results' as const, label: '전체 제출', value: totalSubmissions, unit: '건' }] : []),
                 { key: 'gallery' as const, label: '갤러리', value: galleryItems.length, unit: '장' },
                 ...(hasSetechTab ? [{ key: 'setech' as const, label: '기록', value: totalObsAll, unit: '건' }] : []),
                 ...(surveyResults.length > 0 ? [{ key: 'survey' as const, label: '설문 결과', value: surveyResults.reduce((n, r) => Math.max(n, r.responseCount), 0), unit: '명' }] : []),
@@ -1233,8 +1241,8 @@ const ShareClassView = () => {
             <div className="flex items-center gap-1 bg-gray-100 border border-gray-200 rounded-2xl p-1" role="tablist">
               {[
                 { key: 'overview', label: '한눈에 보기', icon: Home },
-                ...(hasResultsTab ? [{ key: 'results', label: '결과 확인', icon: FileText }] : []),
-                ...(hasShowcaseTab ? [{ key: 'showcase', label: '발표회', icon: Presentation }] : []),
+                ...(hasResultsTab ? [{ key: 'results', label: '전체 제출', icon: FileText }] : []),
+                ...(hasShowcaseTab ? [{ key: 'showcase', label: '대표작 발표', icon: Presentation }] : []),
                 { key: 'gallery', label: `갤러리${galleryItems.length > 0 ? ` (${galleryItems.length})` : ''}`, icon: Images },
                 ...(hasSetechTab ? [{ key: 'setech', label: '기록', icon: BookOpen }] : []),
                 ...(surveyResults.length > 0 ? [{ key: 'survey', label: '설문 결과', icon: BarChart2 }] : []),
@@ -1288,7 +1296,7 @@ const ShareClassView = () => {
               {/* 한 줄 현황 */}
               <div className="bg-white rounded-2xl border border-gray-100 px-5 py-4 flex items-center justify-between gap-3 flex-wrap">
                 <p className="text-[17px] font-black text-gray-900">
-                  {studentData.length}명 중 <span className="text-indigo-600">{overview.submitters}명</span>이 <span className="text-indigo-600">{totalResults + totalObsAll}건</span>을 제출했어요
+                  {studentData.length}명 중 <span className="text-indigo-600">{overview.submitters}명</span>이 <span className="text-indigo-600">{totalSubmissions + totalObsAll}건</span>을 제출했어요
                 </p>
                 {overview.lastAt && <span className="text-[14px] font-bold text-gray-500">마지막 제출 {agoLabel(overview.lastAt, nowTick)}</span>}
               </div>
@@ -1583,13 +1591,85 @@ const ShareClassView = () => {
                   ))}
                 </div>
               )}
+              {resultsViewMode === 'student' && (
+                <div className="flex items-center gap-1 bg-gray-100 border border-gray-200 rounded-2xl p-1 w-fit print:hidden" role="group" aria-label="목록 모양">
+                  {([
+                    { key: 'table' as const, label: '표', Icon: ListIcon },
+                    { key: 'grid' as const, label: '격자', Icon: LayoutGrid },
+                  ]).map(({ key, label, Icon }) => (
+                    <button
+                      key={key}
+                      onClick={() => setResultsLayout(key)}
+                      aria-pressed={resultsLayout === key}
+                      className={`flex items-center gap-1.5 px-4 py-2 rounded-xl text-[15px] font-black whitespace-nowrap transition-all ${
+                        resultsLayout === key ? 'bg-indigo-600 text-white shadow-md' : 'text-gray-500 hover:text-gray-800 hover:bg-white'
+                      }`}
+                    >
+                      <Icon size={15} /> {label}
+                    </button>
+                  ))}
+                </div>
+              )}
               </div>
 
               <p className="text-[14px] font-bold text-gray-500 print:hidden">💡 학생(조) 줄을 누르면 결과가 열려요. <b className="text-gray-700">바로 열기</b>는 ⭐ 최종 제출을 새 탭에서 곧바로 열어요.</p>
 
               {/* 학생 명단 + 주차 표: 이름·제목·개수만 먼저 보이고, 사진·본문은 이름을 눌러야 열린다 */}
+              {/* 격자 보기: 학생 한 명이 칸 하나. 미제출은 맨 아래에 따로 모아 눈에 띄게 */}
+              {resultsViewMode === 'student' && resultsLayout === 'grid' && rosterRows.length > 0 && (
+                <div className="space-y-4 print:hidden">
+                  <ul className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-3">
+                    {rosterRows.filter((r) => r.total > 0).map(({ student, results, bundles, obs, latest, total }) => {
+                      const fresh = latest && nowTick - new Date(latest).getTime() < RECENT_MS;
+                      const qo = quickOpenOf(results);
+                      return (
+                        <li key={student.id}>
+                          <div
+                            role="button"
+                            tabIndex={0}
+                            onClick={() => setModalStudentId(student.id)}
+                            onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); setModalStudentId(student.id); } }}
+                            className={`h-full flex flex-col gap-2 rounded-2xl border p-3.5 cursor-pointer transition-colors hover:border-indigo-300 hover:bg-indigo-50/40 ${fresh ? 'bg-rose-50/60 border-rose-200' : 'bg-white border-gray-200'}`}
+                          >
+                            <div className="flex items-start justify-between gap-2">
+                              <p className="font-black text-gray-900 text-lg leading-tight truncate">{student.full_name}</p>
+                              <span className="shrink-0 text-2xl font-black text-indigo-700 leading-none">{total}<span className="text-[12px] font-bold text-gray-400 ml-0.5">건</span></span>
+                            </div>
+                            {fresh && <span className="w-fit text-[12px] font-black px-2 py-0.5 rounded-full bg-rose-500 text-white">🆕 방금</span>}
+                            <div className="flex flex-wrap gap-1 flex-1 content-start">
+                              {kindCounts(bundles.filter((b) => !b.isGroup)).map(([t, n]) => (
+                                <span key={t} className={`flex items-center gap-1 text-[12px] font-bold px-2 py-0.5 rounded-md ${RESULT_TYPE_BADGE[t]?.color || 'text-gray-600 bg-gray-100'}`}>
+                                  {RESULT_TYPE_BADGE[t]?.icon} {RESULT_TYPE_BADGE[t]?.label || t} {n}
+                                </span>
+                              ))}
+                              {bundles.some((b) => b.isGroup) && (
+                                <span className="text-[12px] font-bold px-2 py-0.5 rounded-md bg-violet-50 border border-violet-100 text-violet-700">👥 조 {bundles.filter((b) => b.isGroup).length}</span>
+                              )}
+                              {obs.length > 0 && <span className="text-[12px] font-bold px-2 py-0.5 rounded-md bg-violet-50 border border-violet-100 text-violet-600">📝 기록 {obs.length}</span>}
+                            </div>
+                            <div className="flex justify-end" onClick={(e) => e.stopPropagation()}>
+                              <QuickOpenLink target={qo} compact />
+                            </div>
+                          </div>
+                        </li>
+                      );
+                    })}
+                  </ul>
+                  {rosterRows.some((r) => r.total === 0) && (
+                    <div className="rounded-2xl border-2 border-dashed border-amber-300 bg-amber-50 px-4 py-3">
+                      <p className="text-[15px] font-black text-amber-800 mb-2">미제출 {rosterRows.filter((r) => r.total === 0).length}명</p>
+                      <div className="flex flex-wrap gap-2">
+                        {rosterRows.filter((r) => r.total === 0).map(({ student }) => (
+                          <span key={student.id} className="text-[15px] font-bold px-3 py-1 rounded-lg bg-white border border-amber-200 text-amber-900">{student.full_name}</span>
+                        ))}
+                      </div>
+                    </div>
+                  )}
+                </div>
+              )}
+
               {resultsViewMode === 'student' && rosterRows.length > 0 && (
-                <div className="bg-white rounded-2xl border border-gray-200 shadow-sm overflow-hidden">
+                <div className={`bg-white rounded-2xl border border-gray-200 shadow-sm overflow-hidden ${resultsLayout === 'grid' ? 'hidden print:block' : ''}`}>
                   {allWeeks.length > 0 && (
                     <div className="flex items-center gap-2 px-4 py-2.5 bg-gray-50 border-b border-gray-200 text-[13px] font-black text-gray-500">
                       <span className="flex-1 sm:flex-none sm:w-32 sm:shrink-0">학생</span>
@@ -2284,7 +2364,7 @@ const ShareClassView = () => {
           { label: '전체 학생', value: studentData.length, unit: '명', color: 'text-gray-900' },
           { label: '참여 학생', value: activeCount, unit: '명', color: 'text-indigo-600' },
           { label: '활동 기록', value: totalObs, unit: '건', color: 'text-violet-600' },
-          { label: '결과물', value: totalResults, unit: '건', color: 'text-emerald-600' },
+          { label: '제출', value: totalSubmissions, unit: '건', color: 'text-emerald-600' },
           { label: '갤러리', value: printImages.length, unit: '장', color: 'text-amber-600' },
         ].map(({ label, value, unit, color }) => (
           <div key={label} className="text-center">

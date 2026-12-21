@@ -930,9 +930,9 @@ const SchoolProjectShareView = () => {
                 <Download size={14} />
                 <span className="text-base font-bold text-white/90">{preparingPdf ? '준비 중…' : 'PDF로 저장'}</span>
               </button>
-              <a href="/" className="hidden sm:flex items-center gap-1.5 px-3 py-1.5 rounded-full border border-white/25 hover:bg-white/10 transition-colors">
-                <Sparkles size={14} />
-                <span className="text-base font-bold text-white/90">Powered by 클래스로그 AI</span>
+              <a href="/" className="hidden sm:flex items-center gap-1.5 px-2.5 py-1 rounded-full border border-white/20 hover:bg-white/10 transition-colors">
+                <Sparkles size={11} />
+                <span className="text-xs font-semibold text-white/70">Powered by 클래스로그 AI</span>
               </a>
             </div>
           </div>
@@ -955,7 +955,7 @@ const SchoolProjectShareView = () => {
                 { label: '학생', value: projectStats.studentCount, unit: '명' },
                 { label: '참여 학급', value: classList.length, unit: '개' },
                 { label: '학습 여정', value: projectStats.obsCount, unit: '건' },
-                { label: '결과 확인', value: projectStats.resultCount, unit: '건' },
+                { label: '전체 제출', value: projectStats.resultCount, unit: '건' },
                 { label: '갤러리', value: projectStats.galleryCount, unit: '장' },
                 { label: '학급 기록', value: projectStats.setechDoneCount, unit: '건' },
               ].map(({ label, value, unit }) => (
@@ -1544,8 +1544,8 @@ const SchoolProjectShareView = () => {
                             {[
                               { key: 'overview', label: '한눈에 보기', icon: Home },
                               ...(cls.show_learning_journey ? [{ key: 'journey', label: '학습 여정', icon: Sparkles }] : []),
-                              { key: 'results', label: '결과 확인', icon: FileText },
-                              ...(hasShowcase ? [{ key: 'showcase', label: '발표회', icon: Presentation }] : []),
+                              { key: 'results', label: '전체 제출', icon: FileText },
+                              ...(hasShowcase ? [{ key: 'showcase', label: '대표작 발표', icon: Presentation }] : []),
                               { key: 'gallery', label: `갤러리${gallery.length > 0 ? ` (${gallery.length})` : ''}`, icon: Images },
                               ...(students.some(s => evalMap[s.id]?.setech_content) ? [{ key: 'setech', label: '학급 기록', icon: BookOpen }] : []),
                               ...(classSurveyIds(cls).length > 0 ? [{ key: 'survey', label: '설문 결과', icon: BarChart2 }] : []),

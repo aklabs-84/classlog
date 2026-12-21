@@ -5407,7 +5407,7 @@ const Classroom = () => {
                             </>
                           ) : (
                             <>
-                              <span className="font-black">OFF</span> — 학습 여정 탭이 숨겨지고, 공유페이지는 결과 확인 탭부터 보여집니다.
+                              <span className="font-black">OFF</span> — 학습 여정 탭이 숨겨지고, 공유페이지는 전체 제출 탭부터 보여집니다.
                             </>
                           )}
                         </div>
