@@ -1,5 +1,7 @@
 import { useState, type CSSProperties } from 'react';
-import { Check, ChevronRight, Copy, Files, Maximize2, Minimize2 } from 'lucide-react';
+import { Check, ChevronRight, Copy, Files, Loader2, Maximize2, Minimize2, Star } from 'lucide-react';
+import { supabase } from '../lib/supabase';
+import { appToast } from '../lib/appDialog';
 
 // 우리 반 보드 카드/팝업에서 "같은 날·같은 주차에 여러 번 제출"을 눈에 띄게 알리는 공용 부품
 // (학생 보드, 선생님 클래스룸 보드, 우리반 보드 화면 3곳이 함께 쓴다)
@@ -50,6 +52,41 @@ export const ExpandToggle = ({ full, onToggle }: { full: boolean; onToggle: () =
     {full ? <Minimize2 size={16} /> : <Maximize2 size={16} />}
   </button>
 );
+
+/** 발표회 대표작 지정/해제 버튼 (선생님 화면 전용). 조별 제출은 조 전체에 적용되고, 사람·조마다 1건만 유지된다 */
+export const PickShowcaseButton = ({ sub, onDone }: { sub: any; onDone: () => Promise<void> | void }) => {
+  const [busy, setBusy] = useState(false);
+  const rows: any[] = sub?._group?.length ? sub._group : [sub];
+  const picked = rows.some((r) => r?.showcase_pick);
+  const toggle = async () => {
+    const id = rows[0]?.id;
+    if (!id) return;
+    setBusy(true);
+    try {
+      const { error } = await supabase.rpc('set_showcase_pick', { p_result_id: id, p_on: !picked });
+      if (error) throw error;
+      await onDone();
+      appToast(!picked ? '발표회 대표작으로 지정했어요.' : '지정을 풀었어요. 가장 마지막 제출이 자동으로 보여요.');
+    } catch (e) {
+      console.error('showcase pick error:', e);
+      appToast('대표작을 바꾸지 못했어요. 이 반을 관리하는 권한이 있는지 확인해 주세요.');
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <button
+      type="button"
+      onClick={toggle}
+      disabled={busy}
+      title="공유 페이지 발표회 탭에 이 제출을 보여요. 지정하지 않으면 가장 마지막 제출이 보여요."
+      className={`inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border-2 text-sm font-black transition-colors disabled:opacity-50 ${picked ? 'border-amber-400 bg-amber-100 text-amber-800' : 'border-amber-300 bg-white text-amber-700 hover:bg-amber-50'}`}
+    >
+      {busy ? <Loader2 size={15} className="animate-spin" /> : <Star size={15} className={picked ? 'fill-amber-500 text-amber-500' : ''} />}
+      {picked ? '발표회 대표작 (누르면 해제)' : '발표회 대표작으로 지정'}
+    </button>
+  );
+};
 
 // ── 복사 버튼 (선생님 화면 전용: 학생 화면에는 쓰지 않는다) ──
 const writeText = async (text: string) => {

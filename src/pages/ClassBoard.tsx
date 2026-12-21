@@ -1,7 +1,7 @@
 import { useState, useEffect, useCallback, useMemo, useRef } from 'react';
 import { useParams } from 'react-router-dom';
 import { supabase } from '../lib/supabase';
-import { SubmissionChips, ExpandToggle, CopyButton, ImageCopyRow } from '../components/BoardSubmissionBits';
+import { SubmissionChips, ExpandToggle, CopyButton, ImageCopyRow, PickShowcaseButton } from '../components/BoardSubmissionBits';
 import {
   mergeDaySubmissions, boardMemberInfo, fetchGroupNameMap, attachGroupNames, sortBoardPosts,
   filterBoardPosts, buildBoardSections, limitSections, useBoardPaging,
@@ -100,7 +100,7 @@ const ClassBoard = () => {
           .limit(150),
         supabase
           .from('student_results')
-          .select('id, student_id, week_number, title, text_content, storage_path, storage_paths, display_name, link_url, result_type, submission_group, is_group_submission, group_id, created_at')
+          .select('id, student_id, week_number, title, text_content, storage_path, storage_paths, display_name, link_url, result_type, submission_group, is_group_submission, group_id, created_at, showcase_pick')
           .in('student_id', studentIds)
           .order('created_at', { ascending: false })
           .limit(300),
@@ -220,6 +220,11 @@ const ClassBoard = () => {
   }, [classId]);
 
   useEffect(() => { fetchData(); }, [fetchData]);
+
+  // 새로 불러온 뒤에는 열려 있는 상세 창도 최신 내용(대표작 지정 표시 등)으로 바꿔 준다
+  useEffect(() => {
+    setSelectedPost((prev: any) => (prev ? (posts.find(x => x.id === prev.id) || prev) : prev));
+  }, [posts]);
 
   // 5초마다 "새 제출 있나?"만 아주 작게 확인 → 바뀐 때만 조용히 다시 불러오기 (화면이 안 보이면 쉼)
   useBoardLiveRefresh({ classId, active: true, refetch: () => { fetchData(true); } });
@@ -515,6 +520,7 @@ const ClassBoard = () => {
                             {idx + 1}번째 제출 · {new Date(sub.created_at).toLocaleTimeString('ko-KR', { hour: '2-digit', minute: '2-digit' })}
                           </p>
                         )}
+                        {!isObs && <div><PickShowcaseButton sub={sub} onDone={() => fetchData(true)} /></div>}
                         {sub.text_content && (
                           <div className="space-y-1.5">
                             <div className="flex items-center justify-between gap-2"><p className="text-[10px] font-black text-emerald-600 dark:text-emerald-400 uppercase tracking-widest">내용</p><CopyButton kind={{ type: 'text', value: sub.text_content }} /></div>
