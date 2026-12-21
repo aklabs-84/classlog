@@ -240,6 +240,11 @@ const SchoolShareView = () => {
     })();
   }, [schoolId]);
 
+  // 선생님이 입장 코드를 꺼 둔 학교면 코드 입력 없이 바로 들어간다
+  useEffect(() => {
+    if (schoolInfo && schoolInfo.require_code === false) setVerified(true);
+  }, [schoolInfo]);
+
   // Step 1-2: 입장 코드 확인 후 학급 목록 로드
   useEffect(() => {
     if (!schoolId || !verified || !schoolInfo) return;

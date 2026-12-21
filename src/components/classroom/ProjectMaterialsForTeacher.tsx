@@ -32,7 +32,7 @@ const storagePathOf = (f: { url: string; path?: string }): string | null => {
 const formatSize =(b: number) => (b >= 1024 * 1024 ? `${(b / 1024 / 1024).toFixed(1)}MB` : `${Math.max(1, Math.round(b / 1024))}KB`);
 
 // 담당 선생님 반 페이지: 프로젝트 관리자가 공개한 수업 자료(공통 + 우리 학교 전용)를 읽기 전용으로 보여준다
-export default function ProjectMaterialsForTeacher({ schoolId, classId }: { schoolId: string; classId?: string }) {
+export default function ProjectMaterialsForTeacher({ schoolId, classId, unit = '주차' }: { schoolId: string; classId?: string; unit?: '주차' | '차시' }) {
   const [items, setItems] = useState<Item[] | null>(null);
   const [openId, setOpenId] = useState<string | null>(null);
 
@@ -73,7 +73,7 @@ export default function ProjectMaterialsForTeacher({ schoolId, classId }: { scho
           return (
             <div key={m.id} className="bg-surface-container-lowest rounded-2xl p-4 space-y-2">
               <div className="flex items-center gap-2 flex-wrap">
-                {m.week_number != null && <span className="text-[10px] font-black px-2 py-0.5 rounded-full bg-primary/10 text-primary">{m.week_number}주차</span>}
+                {m.week_number != null && <span className="text-[10px] font-black px-2 py-0.5 rounded-full bg-primary/10 text-primary">{m.week_number}{unit}</span>}
                 <span className="font-bold text-sm">{m.title}</span>
                 {m.class_id ? <span className="text-[10px] font-black px-2 py-0.5 rounded-full bg-violet-100 text-violet-700">우리 반 전용</span> : m.school_id && <span className="text-[10px] font-black px-2 py-0.5 rounded-full bg-amber-100 text-amber-700">우리 학교 전용</span>}
               </div>

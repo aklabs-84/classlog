@@ -67,11 +67,13 @@ const normalizeUrl = (u: string) => {
 // 수업 자료 "보관함": 링크·파일이 주인공, 상세 설명(메모)은 접어 둔 선택 항목
 // schoolId 가 있으면 학교 페이지용(공통은 읽기 전용, 이 학교 전용 편집),
 // null 이면 프로젝트 전체 화면용(공통 편집, 학교 전용은 학교 이름 배지로 표시만)
-export default function SchoolMaterialsTab({ projectId, schoolId, schoolName = '', schools = [] }: {
+export default function SchoolMaterialsTab({ projectId, schoolId, schoolName = '', schools = [], unit = '주차' }: {
   projectId: string;
   schoolId: string | null;
   schoolName?: string;
   schools?: { id: string; name: string }[];
+  /** 수업 단위 낱말 ('주차' | '차시') */
+  unit?: '주차' | '차시';
 }) {
   const { user } = useAuth();
   const [materials, setMaterials] = useState<Material[]>([]);
@@ -296,7 +298,7 @@ export default function SchoolMaterialsTab({ projectId, schoolId, schoolName = '
           <div className="flex-1 min-w-0">
             <div className="flex items-center gap-2 flex-wrap">
               {m.week_number != null && (
-                <span className="text-[10px] font-black px-2 py-0.5 rounded-full bg-primary/10 text-primary shrink-0">{m.week_number}주차</span>
+                <span className="text-[10px] font-black px-2 py-0.5 rounded-full bg-primary/10 text-primary shrink-0">{m.week_number}{unit}</span>
               )}
               <span className="font-bold text-sm truncate">{m.title}</span>
               {m.class_id ? (
@@ -468,11 +470,11 @@ export default function SchoolMaterialsTab({ projectId, schoolId, schoolName = '
               <div className="flex flex-wrap gap-3">
                 <div className="flex-1 min-w-[200px]">
                   <label className="text-xs font-bold text-on-surface-variant">제목</label>
-                  <input autoFocus type="text" value={title} onChange={e => setTitle(e.target.value)} placeholder="예: 1주차 실습 자료"
+                  <input autoFocus type="text" value={title} onChange={e => setTitle(e.target.value)} placeholder={`예: 1${unit} 실습 자료`}
                     className="w-full mt-1 px-3 py-2.5 rounded-xl text-sm bg-surface-container border border-transparent focus:outline-none focus:ring-2 focus:ring-primary/20" />
                 </div>
                 <div className="w-28">
-                  <label className="text-xs font-bold text-on-surface-variant">주차 (선택)</label>
+                  <label className="text-xs font-bold text-on-surface-variant">{unit} (선택)</label>
                   <input type="number" min={1} value={week} onChange={e => setWeek(e.target.value)} placeholder="예: 1"
                     className="w-full mt-1 px-3 py-2.5 rounded-xl text-sm bg-surface-container border border-transparent focus:outline-none focus:ring-2 focus:ring-primary/20" />
                 </div>

@@ -73,6 +73,7 @@ const SchoolProjectClassDetailPage = () => {
   type AllResult = { id: string; student_id: string; title: string | null; result_type: string | null; created_at: string; status: string | null; submission_group: string | null; showcase_pick: boolean | null; text_content: string | null; link_url: string | null; display_name: string | null; storage_path: string | null };
   const [allResults, setAllResults] = useState<AllResult[]>([]);
   const [tab, setTab] = useState<TabKey>('students');
+  const [unit, setUnit] = useState<'주차' | '차시'>('주차');
   const [classInfo, setClassInfo] = useState<{ id: string; name: string; teacherName: string | null } | null>(null);
   const [students, setStudents] = useState<StudentRow[]>([]);
   const [materials, setMaterials] = useState<MaterialRow[]>([]);
@@ -101,7 +102,7 @@ const SchoolProjectClassDetailPage = () => {
     try {
       const { data: cls } = await supabase
         .from('classes')
-        .select('id, name, assigned_teacher_id, entry_code, entry_mode, submit_link_enabled, result_review, weekly_plan, schedule_mode, class_specific_dates, class_start_time, class_end_time, end_alarm_minutes, break_times')
+        .select('id, name, assigned_teacher_id, entry_code, entry_mode, submit_link_enabled, result_review, weekly_plan, schedule_mode, class_specific_dates, class_start_time, class_end_time, end_alarm_minutes, break_times, unit_label')
         .eq('id', classId)
         .single();
 
@@ -110,6 +111,7 @@ const SchoolProjectClassDetailPage = () => {
         const { data: profile } = await supabase.from('teacher_cards').select('full_name').eq('id', cls.assigned_teacher_id).single();
         teacherName = profile?.full_name || null;
       }
+      setUnit(cls?.unit_label === '차시' ? '차시' : '주차');
       setClassInfo(cls ? { id: cls.id, name: cls.name, teacherName } : null);
       setSubmitCfg(cls ? {
         entry_code: cls.entry_code || null,
@@ -532,7 +534,7 @@ const SchoolProjectClassDetailPage = () => {
                     <div className="flex items-center gap-2 min-w-0">
                       {m.week_number != null && (
                         <span className="text-[10px] font-black px-2 py-0.5 rounded-full bg-primary/10 text-primary shrink-0">
-                          {m.week_number}주차
+                          {m.week_number}{unit}
                         </span>
                       )}
                       <span className="text-sm font-bold truncate">{m.title}</span>

@@ -821,7 +821,7 @@ const SchoolProjectDetailPage = () => {
       })()}
 
       {tab === 'materials' && projectId && schoolId && (
-        <SchoolMaterialsTab projectId={projectId} schoolId={schoolId} schoolName={school?.name || '이 학교'} />
+        <SchoolMaterialsTab projectId={projectId} schoolId={schoolId} schoolName={school?.name || '이 학교'} unit={tabUnit} />
       )}
 
       {tab === 'survey' && projectId && schoolId && (
@@ -1060,7 +1060,7 @@ const SchoolProjectDetailPage = () => {
                         if (started) return (
                           <span className="inline-flex items-center gap-1.5 text-[11px] font-black px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700">
                             <span className="relative flex h-2 w-2"><span className="absolute inline-flex h-full w-full rounded-full bg-emerald-500 opacity-60 animate-ping" /><span className="relative inline-flex h-2 w-2 rounded-full bg-emerald-500" /></span>
-                            진행 중{ss.week ? ` · ${ss.week}주차` : ''}
+                            진행 중{ss.week ? ` · ${ss.week}${tabUnit}` : ''}
                           </span>
                         );
                         return <span className="text-[11px] font-black px-2 py-0.5 rounded-full bg-surface-container text-on-surface-variant/60">시작 전</span>;
@@ -1191,7 +1191,7 @@ const SchoolProjectDetailPage = () => {
                                             <div key={r.id} className="bg-surface-container-low/60 rounded-lg px-3 py-2">
                                               <div className="flex items-center justify-between gap-2">
                                                 <span className="text-xs font-bold flex items-center gap-1.5">
-                                                  {r.week_number != null && <span className="text-[10px] font-black px-1.5 py-0.5 rounded-full bg-primary/10 text-primary shrink-0">{r.week_number}주차</span>}
+                                                  {r.week_number != null && <span className="text-[10px] font-black px-1.5 py-0.5 rounded-full bg-primary/10 text-primary shrink-0">{r.week_number}{tabUnit}</span>}
                                                   {r.title || '제출 결과'}
                                                 </span>
                                                 <span className="text-[10px] text-on-surface-variant/50 shrink-0">{new Date(r.created_at).toLocaleDateString('ko-KR')}</span>

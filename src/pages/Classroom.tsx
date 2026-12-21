@@ -1,4 +1,5 @@
 import { createPortal } from 'react-dom';
+import ShareAccessSettings from '../components/classroom/ShareAccessSettings';
 import { useState, useEffect, useMemo, useRef, lazy, Suspense } from 'react';
 import { supabase } from '../lib/supabase';
 import { SubmissionChips, ExpandToggle, CopyButton, ImageCopyRow, PickShowcaseItems } from '../components/BoardSubmissionBits';
@@ -1524,7 +1525,7 @@ const Classroom = () => {
     try {
       const { data } = await supabase
         .from('schools')
-        .select('id, name, entry_code, share_enabled, created_at')
+        .select('id, name, entry_code, share_enabled, share_require_code, share_mask_names, created_at')
         .eq('teacher_id', user.id)
         .order('created_at', { ascending: false });
       setSchools(data || []);
@@ -3413,7 +3414,7 @@ const Classroom = () => {
               {activeTab === 'teacher_materials' && activeClassId && (
                 <div className="max-w-2xl mx-auto space-y-6">
                   {classInfo?.school_project_id && classInfo?.parent_class_id && (
-                    <ProjectMaterialsForTeacher schoolId={classInfo.school_project_id} classId={classInfo.id} />
+                    <ProjectMaterialsForTeacher schoolId={classInfo.school_project_id} classId={classInfo.id} unit={unit} />
                   )}
                   {/* 헤더 */}
                   <div className="flex items-center justify-between">
@@ -5572,6 +5573,16 @@ const Classroom = () => {
                 {shareTeacherSuccess ? <Check size={16} /> : <Copy size={16} />}
                 {shareTeacherSuccess ? '복사됨!' : '링크 복사'}
               </button>
+              <ShareAccessSettings
+                table="classes"
+                id={classInfo.id}
+                requireCode={classInfo.share_require_code !== false}
+                maskNames={classInfo.share_mask_names !== false}
+                onChange={(patch) => {
+                  setClassInfo((prev: any) => (prev ? { ...prev, ...patch } : prev));
+                  setClasses((prev: any[]) => prev.map(c => (c.id === classInfo.id ? { ...c, ...patch } : c)));
+                }}
+              />
             </motion.div>
           </div>
         )}
@@ -6805,6 +6816,18 @@ const Classroom = () => {
                                   </button>
                                   <span className="text-[10px] font-bold text-gray-400">배정된 학급: {assignedClasses.length}개</span>
                                 </div>
+                                <details className="mt-2">
+                                  <summary className="text-[12px] font-black text-violet-700 cursor-pointer">공유 페이지 입장 설정 {school.share_require_code === false ? '· 코드 없이 공개 중' : ''}</summary>
+                                  <div className="mt-2 max-w-md">
+                                    <ShareAccessSettings
+                                      table="schools"
+                                      id={school.id}
+                                      requireCode={school.share_require_code !== false}
+                                      maskNames={school.share_mask_names !== false}
+                                      onChange={(patch) => setSchools((prev: any[]) => prev.map(x => (x.id === school.id ? { ...x, ...patch } : x)))}
+                                    />
+                                  </div>
+                                </details>
                               </div>
                               {/* 링크복사 / 수정 / 삭제 버튼 */}
                               <div className="flex items-center gap-1.5 shrink-0">

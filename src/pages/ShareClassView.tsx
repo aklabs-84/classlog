@@ -406,7 +406,11 @@ const ShareClassView = () => {
   const [surveyResults, setSurveyResults] = useState<{ formTitle: string; phase: string | null; questions: SurveyQuestion[]; answersByQuestion: Record<string, SurveyAnswer[]>; responseCount: number }[]>([]);
 
   // ── UI 상태 ────────────────────────────────────────────────────────────────
-  const [activeTab, setActiveTab] = useState<TabKey>('overview');
+  // 주소 뒤에 ?tab=showcase 를 붙이면 그 탭이 먼저 열린다 (없는 탭이면 아래 effect가 첫 탭으로 돌려놓음)
+  const [activeTab, setActiveTab] = useState<TabKey>(() => {
+    const t = new URLSearchParams(window.location.search).get('tab');
+    return (['overview', 'results', 'showcase', 'gallery', 'setech', 'survey'] as TabKey[]).find(k => k === t) ?? 'overview';
+  });
   const [expandedIds, setExpandedIds] = useState<Set<string>>(new Set());
   const [modalStudentId, setModalStudentId] = useState<string | null>(null);
   const [studentSubTab, setStudentSubTab] = useState<Record<string, 'obs' | 'results'>>({});
@@ -457,6 +461,11 @@ const ShareClassView = () => {
       setMetaLoading(false);
     })();
   }, [classId]);
+
+  // 선생님이 입장 코드를 꺼 둔 반이면 코드 입력 화면 없이 바로 들어간다 (서버도 같은 설정으로 통과시킴)
+  useEffect(() => {
+    if (classInfo && classInfo.require_code === false) setVerified(true);
+  }, [classInfo]);
 
   // ── Step 2: 인증 후 전체 데이터 로드 ──────────────────────────────────────
   const fetchData = useCallback(async () => {
@@ -1463,6 +1472,23 @@ const ShareClassView = () => {
           {/* ── 발표회 탭 ── */}
           {activeTab === 'showcase' && (
             <div className="space-y-5">
+              <div className="flex justify-end print:hidden">
+                <button
+                  type="button"
+                  onClick={async () => {
+                    const url = `${window.location.origin}${window.location.pathname}?tab=showcase`;
+                    try {
+                      await navigator.clipboard.writeText(url);
+                      appToast('발표회 바로가기 링크를 복사했어요. 이 링크로 열면 발표회가 먼저 보여요.');
+                    } catch {
+                      window.prompt('아래 링크를 복사해 주세요', url);
+                    }
+                  }}
+                  className="inline-flex items-center gap-1.5 px-4 min-h-[40px] rounded-xl border border-gray-200 bg-white text-[14px] font-black text-gray-700 hover:border-indigo-300 hover:text-indigo-700 transition-colors"
+                >
+                  <Link2 size={15} /> 발표회 바로가기 링크 복사
+                </button>
+              </div>
               <ShowcaseBoards
                 key={classId}
                 accent="#4f46e5"
