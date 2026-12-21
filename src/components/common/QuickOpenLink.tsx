@@ -8,6 +8,7 @@ export interface QuickOpenSource {
   link_url?: string | null;
   display_name?: string | null;
   storage_path?: string | null;
+  showcase_pick?: boolean;
 }
 
 export interface QuickOpenTarget {
@@ -43,18 +44,18 @@ export const pickQuickOpen = (
 };
 
 /** 한 작품(제출 세트)의 열 수 있는 항목을 전부 모은다: 링크·파일 각각. 이름은 학생 이름이 새지 않게 일반 이름("링크 1", "파일 1 · pdf")으로 붙인다 */
-export const listQuickOpenAll = (results: QuickOpenSource[]): (QuickOpenTarget & { label: string })[] => {
-  const out: (QuickOpenTarget & { label: string })[] = [];
+export const listQuickOpenAll = (results: QuickOpenSource[]): (QuickOpenTarget & { label: string; starred?: boolean })[] => {
+  const out: (QuickOpenTarget & { label: string; starred?: boolean })[] = [];
   let li = 0, fi = 0;
-  [...results].sort((a, b) => new Date(a.created_at).getTime() - new Date(b.created_at).getTime()).forEach(r => {
+  [...results].sort((a, b) => (b.showcase_pick ? 1 : 0) - (a.showcase_pick ? 1 : 0) || new Date(a.created_at).getTime() - new Date(b.created_at).getTime()).forEach(r => {
     if (r.file_url && getViewerKind(fileNameOf(r)) !== 'unsupported') {
       const nm = fileNameOf(r);
       const ext = nm.includes('.') ? nm.split('.').pop()!.toLowerCase().slice(0, 5) : '';
       fi += 1;
-      out.push({ kind: 'file', url: r.file_url, name: nm, isFinal: false, label: `파일 ${fi}${ext ? ` · ${ext}` : ''}` });
+      out.push({ kind: 'file', url: r.file_url, name: nm, isFinal: false, starred: !!r.showcase_pick, label: `파일 ${fi}${ext ? ` · ${ext}` : ''}` });
     } else if (r.link_url) {
       li += 1;
-      out.push({ kind: 'link', url: r.link_url, name: '', isFinal: false, label: `링크 ${li}` });
+      out.push({ kind: 'link', url: r.link_url, name: '', isFinal: false, starred: !!r.showcase_pick, label: `링크 ${li}` });
     }
   });
   return out;

@@ -153,6 +153,8 @@ function buildShowcase(students: StudentWithData[], classGroups: ClassGroupInfo[
     const g = pickedG || sorted.find(x => marks.get(x.items[0].id) === 'final') || sorted[0];
     // 지정한 항목(글·링크·파일 하나씩)이 있으면 그것들만 모아서 한 작품으로 보여 준다
     const its = pickedG ? sorted.flatMap(x => x.items).filter(i => i.showcase_pick) : g.items;
+    // 목록에는 같은 차시의 제출을 전부 보여 주고, 고른 항목은 ⭐로 맨 앞에 둔다
+    const listIts = pickedG ? sorted.filter(x => x.week_number === g.week_number).flatMap(x => x.items) : its;
     return {
       id, owner, members,
       title: g.title || its.find(x => x.display_name)?.display_name || `${owner}의 작품`,
@@ -163,7 +165,7 @@ function buildShowcase(students: StudentWithData[], classGroups: ClassGroupInfo[
       submissionCount: rgs.length,
       picked: !!pickedG,
       target: pickQuickOpen(its.map(it => ({ id: it.id, created_at: g.created_at, file_url: it.file_url, link_url: it.link_url, display_name: it.display_name, storage_path: it.storage_path }))),
-      items: listQuickOpenAll(its.map(it => ({ id: it.id, created_at: g.created_at, file_url: it.file_url, link_url: it.link_url, display_name: it.display_name, storage_path: it.storage_path }))),
+      items: listQuickOpenAll(listIts.map(it => ({ id: it.id, created_at: g.created_at, file_url: it.file_url, link_url: it.link_url, display_name: it.display_name, storage_path: it.storage_path, showcase_pick: !!pickedG && !!it.showcase_pick }))),
     };
   };
   const groupRgs = new Map<string, Map<string, ResultGroup>>();

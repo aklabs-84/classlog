@@ -25,7 +25,7 @@ export interface ShowcaseEntry {
   picked?: boolean;
   target: QuickOpenTarget | null;
   /** 같은 제출 세트의 링크·파일 전부 (2개 이상일 때 목록으로 보여 줌) */
-  items?: (QuickOpenTarget & { label: string })[];
+  items?: (QuickOpenTarget & { label: string; starred?: boolean })[];
 }
 
 const openTarget = (t: QuickOpenTarget) => {
@@ -318,7 +318,7 @@ const ShowcaseGallery = ({ entries, pendingNames = [], heading, unitLabel, accen
               )}
               {cur.items && cur.items.length > 1 && (
                 <div className="mt-2 space-y-2" aria-label="이 작품의 구성">
-                  <p className="text-[14px] font-black text-white/60">이 작품의 구성 · {cur.items.length}개</p>
+                  <p className="text-[14px] font-black text-white/60">이 작품의 구성 · {cur.items.length}개{cur.items.some(x => x.starred) ? ' (⭐ 선생님이 고른 것)' : ''}</p>
                   {cur.items.slice(0, 8).map((it, i) => (
                     <button
                       key={i}
@@ -327,7 +327,7 @@ const ShowcaseGallery = ({ entries, pendingNames = [], heading, unitLabel, accen
                       className="w-full flex items-center gap-3 px-4 min-h-[48px] rounded-xl text-[16px] font-black text-white border border-white/30 hover:bg-white/10 text-left"
                     >
                       {it.kind === 'link' ? <Globe size={16} aria-hidden /> : <FileText size={16} aria-hidden />}
-                      <span className="flex-1 truncate">{it.label}</span>
+                      <span className="flex-1 truncate">{it.starred ? '⭐ ' : ''}{it.label}</span>
                       {it.kind === 'link' ? <ExternalLink size={14} aria-hidden /> : <Eye size={14} aria-hidden />}
                     </button>
                   ))}

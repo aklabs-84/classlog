@@ -773,6 +773,7 @@ const ShareClassView = () => {
       const b = pickedB || bundles.find((x) => marks.get(x.id) === 'final') || bundles[0];
       // 지정한 항목(글·링크·파일 하나씩)이 있으면 그것들만 모아서 한 작품으로 보여 준다
       const its = pickedB ? bundles.flatMap((x) => x.items).filter((i) => i.showcase_pick) : b.items;
+      const listIts = pickedB ? bundles.filter((x) => x.week_number === b.week_number).flatMap((x) => x.items) : its;
       const img = its.map((x) => x.image_urls?.[0] || x.image_url).find(Boolean) || null;
       return {
         id, owner, members,
@@ -784,7 +785,7 @@ const ShareClassView = () => {
         submissionCount: bundles.length,
         picked: !!pickedB,
         target: pickQuickOpen(its),
-        items: listQuickOpenAll(its),
+        items: listQuickOpenAll(listIts.map((i) => ({ ...i, showcase_pick: !!pickedB && !!i.showcase_pick }))),
       };
     };
     const groupRowsMap: Record<string, ResultRow[]> = {};
