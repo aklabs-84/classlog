@@ -491,7 +491,7 @@ export function QuestionEditor({ initial, onSave, onClose }: QuestionEditorProps
   const [highLabel, setHighLabel] = useState(initial.type === 'opinion_scale' ? (initial.options?.[1]?.label ?? '매우 그렇다') : '매우 그렇다');
   const [maxVal, setMaxVal] = useState<5 | 10>(initial.type === 'opinion_scale' ? ((parseInt(initial.options?.[2]?.label ?? '5') as 5 | 10) || 5) : 5);
 
-  const addOption = () => options.length < 6 && setOptions([...options, { label: '' }]);
+  const addOption = () => setOptions([...options, { label: '' }]);
   const removeOption = (i: number) => options.length > 2 && setOptions(options.filter((_, idx) => idx !== i));
   const updateOption = (i: number, label: string) => setOptions(options.map((o, idx) => idx === i ? { label } : o));
 
@@ -559,11 +559,9 @@ export function QuestionEditor({ initial, onSave, onClose }: QuestionEditorProps
                 {options.length > 2 && <button onClick={() => removeOption(i)} style={{ background: 'none', border: 'none', cursor: 'pointer', color: '#EF4444' }}><X size={14} /></button>}
               </div>
             ))}
-            {options.length < 6 && (
-              <button onClick={addOption} style={{ display: 'flex', alignItems: 'center', gap: 4, fontSize: 12, color: '#3B82F6', background: 'none', border: 'none', cursor: 'pointer', padding: '4px 0' }}>
+            <button onClick={addOption} style={{ display: 'flex', alignItems: 'center', gap: 4, fontSize: 12, color: '#3B82F6', background: 'none', border: 'none', cursor: 'pointer', padding: '4px 0' }}>
                 <Plus size={14} /> 선택지 추가
               </button>
-            )}
           </div>
         )}
 
@@ -598,11 +596,9 @@ export function QuestionEditor({ initial, onSave, onClose }: QuestionEditorProps
                 {options.length > 2 && <button onClick={() => removeOption(i)} style={{ background: 'none', border: 'none', cursor: 'pointer', color: '#EF4444' }}><X size={14} /></button>}
               </div>
             ))}
-            {options.length < 8 && (
-              <button onClick={addOption} style={{ display: 'flex', alignItems: 'center', gap: 4, fontSize: 12, color: '#0EA5E9', background: 'none', border: 'none', cursor: 'pointer', padding: '4px 0' }}>
+            <button onClick={addOption} style={{ display: 'flex', alignItems: 'center', gap: 4, fontSize: 12, color: '#0EA5E9', background: 'none', border: 'none', cursor: 'pointer', padding: '4px 0' }}>
                 <Plus size={14} /> 항목 추가
               </button>
-            )}
           </div>
         )}
 
