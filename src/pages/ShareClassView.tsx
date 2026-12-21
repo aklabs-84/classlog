@@ -318,6 +318,8 @@ interface ResultRow {
   group_id?: string | null;
   is_group_submission?: boolean;
   submission_group?: string | null;
+  /** 선생님이 발표회 대표작으로 고른 제출 */
+  showcase_pick?: boolean;
 }
 
 interface GroupRow {
@@ -757,7 +759,9 @@ const ShareClassView = () => {
       if (rows.length === 0) return null;
       const bundles = bundleRows(rows);
       const marks = bundleMarks(bundles);
-      const b = bundles.find((x) => marks.get(x.id) === 'final') || bundles[0];
+      // 선생님이 고른 대표작이 있으면 그것, 없으면 가장 마지막 제출
+      const pickedB = bundles.find((x) => x.items.some((i) => i.showcase_pick));
+      const b = pickedB || bundles.find((x) => marks.get(x.id) === 'final') || bundles[0];
       const img = b.items.map((x) => x.image_urls?.[0] || x.image_url).find(Boolean) || null;
       return {
         id, owner, members,
@@ -767,6 +771,7 @@ const ShareClassView = () => {
         week: b.week_number,
         submittedAt: b.created_at,
         submissionCount: bundles.length,
+        picked: !!pickedB,
         target: pickQuickOpen(b.items),
       };
     };

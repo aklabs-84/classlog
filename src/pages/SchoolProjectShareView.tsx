@@ -148,7 +148,9 @@ function buildShowcase(students: StudentWithData[], classGroups: ClassGroupInfo[
     if (rgs.length === 0) return null;
     const marks = computeFinalMarks(rgs.map(g => ({ id: g.items[0].id, week: g.week_number, title: g.title || '', created_at: g.created_at })));
     const sorted = [...rgs].sort((a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime());
-    const g = sorted.find(x => marks.get(x.items[0].id) === 'final') || sorted[0];
+    // 선생님이 고른 대표작이 있으면 그것, 없으면 가장 마지막 제출
+    const pickedG = sorted.find(x => x.items.some(i => i.showcase_pick));
+    const g = pickedG || sorted.find(x => marks.get(x.items[0].id) === 'final') || sorted[0];
     return {
       id, owner, members,
       title: g.title || g.items.find(x => x.display_name)?.display_name || `${owner}의 작품`,
@@ -157,6 +159,7 @@ function buildShowcase(students: StudentWithData[], classGroups: ClassGroupInfo[
       week: g.week_number,
       submittedAt: g.created_at,
       submissionCount: rgs.length,
+      picked: !!pickedG,
       target: pickQuickOpen(g.items.map(it => ({ id: it.id, created_at: g.created_at, file_url: it.file_url, link_url: it.link_url, display_name: it.display_name, storage_path: it.storage_path }))),
     };
   };
@@ -214,6 +217,8 @@ interface ResultRow {
   display_name?: string | null;
   storage_path?: string | null;
   group_id?: string | null;
+  /** 선생님이 발표회 대표작으로 고른 제출 */
+  showcase_pick?: boolean;
   created_at: string;
 }
 
