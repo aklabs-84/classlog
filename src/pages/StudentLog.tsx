@@ -1526,6 +1526,12 @@ const StudentLog = () => {
         const existingImage = myGroupResults.find((r: any) => r.result_type === 'image');
         const existingFile  = myGroupResults.find((r: any) => r.result_type === 'file');
 
+        // 이름으로 입장한 학생은 삭제 불가 — 칸을 비워 지우는 수정은 막는다
+        if (session?.common_mode && ((existingText && !hasText) || (existingLink && !hasLink))) {
+          showToast('이름으로 입장한 경우 내용을 지울 수 없어요. 다른 내용으로 바꿔 주세요.', 'error');
+          return;
+        }
+
         // ── 텍스트 ──
         if (hasText) {
           if (existingText) {
@@ -1772,6 +1778,7 @@ const StudentLog = () => {
   };
 
   const handleDeleteResult = async (result: any) => {
+    if (session?.common_mode) { showToast('이름으로 입장한 경우 삭제할 수 없어요. 수정해서 다시 올려 주세요.', 'error'); return; }
     // 그룹 카드에서 삭제 시 그룹 전체 삭제
     const groupRows: any[] = result._group && result._group.length > 1
       ? result._group
@@ -4075,12 +4082,12 @@ ${recapKeywords ? `\n[오늘 수업 키워드] ${recapKeywords}\n` : ''}${prevRe
                               >
                                 <Pencil size={12} /> 수정
                               </button>
-                              <button
+                              {!session?.common_mode && <button
                                 onClick={(e) => { e.stopPropagation(); handleDeleteResult(r); }}
                                 className="flex items-center gap-1.5 px-4 py-1.5 rounded-xl bg-surface-container hover:bg-error/10 hover:text-error text-on-surface-variant font-black text-sm transition-all"
                               >
                                 <Trash2 size={12} /> 삭제
-                              </button>
+                              </button>}
                             </div>
                             {r._older?.length > 0 && (
                               <div className="mt-3" onClick={e => e.stopPropagation()}>
@@ -4948,9 +4955,9 @@ ${recapKeywords ? `\n[오늘 수업 키워드] ${recapKeywords}\n` : ''}${prevRe
                                           <button onClick={() => handleEditResult(r)} title="수정" className="w-7 h-7 rounded-lg bg-surface-container hover:bg-amber-100 hover:text-amber-600 flex items-center justify-center text-on-surface-variant transition-all">
                                             <FileText size={12} />
                                           </button>
-                                          <button onClick={() => handleDeleteResult(r)} title="삭제" className="w-7 h-7 rounded-lg bg-surface-container hover:bg-error/10 hover:text-error flex items-center justify-center text-on-surface-variant transition-all">
+                                          {!session?.common_mode && <button onClick={() => handleDeleteResult(r)} title="삭제" className="w-7 h-7 rounded-lg bg-surface-container hover:bg-error/10 hover:text-error flex items-center justify-center text-on-surface-variant transition-all">
                                             <Trash2 size={12} />
-                                          </button>
+                                          </button>}
                                         </div>
                                       </div>
                                     </motion.div>
