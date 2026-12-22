@@ -289,7 +289,7 @@ const SchoolProjectShareView = () => {
   const [surveyDataByForm, setSurveyDataByForm] = useState<Record<string, { targetClassId?: string | null; phase?: string | null; formTitle: string; questions: SurveyQuestion[]; answersByQuestion: Record<string, SurveyAnswer[]>; responseCount: number }>>({});
   // 학급이 공개할 설문: 교사가 지정한 설문 + 그 학급 대상으로 만든 설문(응답 3명 이상)
   const classSurveyIds = (cls: { id: string; shared_survey_form_id?: string | null }) =>
-    Object.keys(surveyDataByForm).filter(fid => fid === cls.shared_survey_form_id || surveyDataByForm[fid].targetClassId === cls.id);
+    Object.keys(surveyDataByForm).filter(fid => fid === `${cls.shared_survey_form_id}:` || surveyDataByForm[fid].targetClassId === cls.id);
   const [projectStats, setProjectStats] = useState<{ studentCount: number; obsCount: number; resultCount: number; galleryCount: number; setechDoneCount: number } | null>(null);
   const [highlightGallery, setHighlightGallery] = useState<Array<{ id: string; file_url: string; caption: string | null; class_id: string }>>([]);
   const [spotlightQuotes, setSpotlightQuotes] = useState<{ content: string; studentName: string; className: string }[]>([]);
@@ -415,7 +415,8 @@ const SchoolProjectShareView = () => {
           if (!answersByQuestion[a.question_id]) answersByQuestion[a.question_id] = [];
           answersByQuestion[a.question_id].push(a);
         });
-        surveyDataByForm[f.form_id] = {
+        // 공통 설문은 반마다 한 벌씩 오므로 키에 반 id를 붙인다
+        surveyDataByForm[`${f.form_id}:${f.target_class_id ?? ''}`] = {
           targetClassId: f.target_class_id || null,
           phase: f.phase || null,
           formTitle: f.title || '설문',
