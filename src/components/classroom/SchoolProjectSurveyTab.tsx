@@ -1,4 +1,5 @@
 import { useState, useEffect } from 'react';
+import { onePerPerson } from '../../lib/surveyResults';
 import { Reorder } from 'framer-motion';
 import {
   Plus, X, Copy, Check, Trash2, ChevronDown, ChevronRight,
@@ -246,9 +247,10 @@ export default function SchoolProjectSurveyTab({ projectId, schools, schoolId = 
       return (list ?? []).filter(r => r.class_id && classIds.has(r.class_id));
     };
     const answersOf = (a: any[] | null, r: any[]) => { const ids = new Set(r.map(x => x.id)); return (a ?? []).filter(x => ids.has(x.response_id)); };
-    const respScoped = onlyThisSchool(resp);
+    const one = onePerPerson(onlyThisSchool(resp), ans ?? [], form.is_anonymous);
+    const respScoped = one.responses;
     setResultsQuestions((qs ?? []).map(q => ({ ...q, options: q.options ?? [] })));
-    setResultsAnswers(answersOf(ans, respScoped));
+    setResultsAnswers(answersOf(one.answers, respScoped));
     setResultsResponses(respScoped);
 
     // 페어링된 설문(사전↔사후)이 있으면 비교용 데이터도 로드
@@ -265,8 +267,9 @@ export default function SchoolProjectSurveyTab({ projectId, schools, schoolId = 
           supabase.from('survey_responses').select('id, respondent_name, student_id, class_id, submitted_at').eq('form_id', pairedForm.id),
         ]);
         setCompareQuestions((cqs ?? []).map(q => ({ ...q, options: q.options ?? [] })));
-        const cScoped = onlyThisSchool(cresp);
-        setCompareAnswers(answersOf(cans, cScoped));
+        const cOne = onePerPerson(onlyThisSchool(cresp), cans ?? [], pairedForm.is_anonymous);
+        const cScoped = cOne.responses;
+        setCompareAnswers(answersOf(cOne.answers, cScoped));
         setCompareResponses(cScoped);
       }
     } else {
@@ -296,7 +299,7 @@ export default function SchoolProjectSurveyTab({ projectId, schools, schoolId = 
 
   const renderQuestionChart = (q: SurveyQuestion, ans: SurveyAnswer[]) => {
     switch (q.type) {
-      case 'multiple_choice': return <MultipleChoiceChart question={q} answers={ans} />;
+      case 'multiple_choice': return <MultipleChoiceChart question={q} answers={ans} ranked={resultsForm?.status === 'closed'} />;
       case 'yes_no': return <YesNoChart answers={ans} />;
       case 'star_rating': return <StarRatingChart answers={ans} />;
       case 'short_text': return <ShortTextChart answers={ans} />;

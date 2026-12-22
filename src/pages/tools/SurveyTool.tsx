@@ -1,4 +1,5 @@
-import { useState, useEffect, useRef, useCallback } from 'react';
+import { useState, useEffect, useRef, useCallback, useMemo } from 'react';
+import { onePerPerson } from '../../lib/surveyResults';
 import { useLocation } from 'react-router-dom';
 import { motion, AnimatePresence, Reorder } from 'framer-motion';
 import {
@@ -55,6 +56,8 @@ interface SurveyResponse {
   id: string;
   respondent_name: string;
   submitted_at: string;
+  student_id?: string | null;
+  class_id?: string | null;
 }
 
 // ─── Helpers ───────────────────────────────────────────────────────────────────
@@ -77,9 +80,40 @@ export const TYPE_META: Record<QuestionType, { icon: React.ReactNode; label: str
 };
 
 // ─── Result Charts ─────────────────────────────────────────────────────────────
-export function MultipleChoiceChart({ question, answers }: { question: SurveyQuestion; answers: SurveyAnswer[] }) {
+// 종료된 설문: 득표순 1·2·3등을 크게, 나머지는 작게. 동점은 같은 등수
+function RankedChoiceResult({ question, counts, total, big }: { question: SurveyQuestion; counts: number[]; total: number; big?: boolean }) {
+  const rows = question.options.map((opt, i) => ({ key: i, label: opt.label, count: counts[i] })).sort((a, b) => b.count - a.count);
+  const ranked = rows.filter(r => r.count > 0).map(r => ({ ...r, rank: rows.filter(o => o.count > r.count).length + 1, pct: Math.round((r.count / total) * 100) }));
+  const zero = rows.filter(r => r.count === 0);
+  const medal: Record<number, { bg: string; fg: string }> = { 1: { bg: '#FEF3C7', fg: '#92400E' }, 2: { bg: '#E2E8F0', fg: '#334155' }, 3: { bg: '#FFEDD5', fg: '#9A3412' } };
+  const s = big ? 1.25 : 1;
+
+  return (
+    <div style={{ background: '#fff', borderRadius: 12, padding: big ? 16 : 0 }}>
+      {total === 0 && <p style={{ fontSize: 13 * s, color: '#6B7280' }}>아직 응답이 없어요.</p>}
+      <ol style={{ listStyle: 'none', margin: 0, padding: 0, display: 'flex', flexDirection: 'column', gap: 6 }}>
+        {ranked.map(r => {
+          const top = medal[r.rank];
+          return (
+            <li key={r.key} style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', columnGap: 12, rowGap: 2, padding: top ? `${12 * s}px 14px` : `${6 * s}px 14px`, background: top ? top.bg : 'transparent', borderRadius: 10, borderBottom: top ? 'none' : '1px solid #F1F5F9' }}>
+              <span style={{ minWidth: 44 * s, fontSize: (top ? 22 : 14) * s, fontWeight: 800, color: top ? top.fg : '#6B7280' }}>{r.rank}등</span>
+              <span style={{ flex: '1 1 9em', minWidth: 0, wordBreak: 'keep-all', fontSize: (top ? 17 : 14) * s, fontWeight: top ? 700 : 400, color: '#111827', overflowWrap: 'anywhere' }}>{r.label}</span>
+              <span style={{ marginLeft: 'auto', fontSize: (top ? 20 : 14) * s, fontWeight: 800, color: '#111827', whiteSpace: 'nowrap' }}>{r.count}명</span>
+              <span style={{ minWidth: 40 * s, textAlign: 'right', fontSize: 12 * s, color: '#6B7280' }}>{r.pct}%</span>
+            </li>
+          );
+        })}
+      </ol>
+      {zero.length > 0 && <p style={{ fontSize: 12 * s, color: '#6B7280', marginTop: 10, lineHeight: 1.6 }}>0표: {zero.map(z => z.label).join(', ')}</p>}
+      <p style={{ fontSize: 11 * s, color: '#9CA3AF', marginTop: 6 }}>총 {total}명 응답</p>
+    </div>
+  );
+}
+
+export function MultipleChoiceChart({ question, answers, ranked, big }: { question: SurveyQuestion; answers: SurveyAnswer[]; ranked?: boolean; big?: boolean }) {
   const counts = question.options.map((_, i) => answers.filter(a => (a.value as any).selected === i).length);
   const total = counts.reduce((s, c) => s + c, 0);
+  if (ranked) return <RankedChoiceResult question={question} counts={counts} total={total} big={big} />;
   const colors = ['#3B82F6', '#10B981', '#F59E0B', '#EF4444', '#8B5CF6', '#EC4899'];
 
   return (
@@ -379,8 +413,9 @@ export function RankingChart({ question, answers }: { question: SurveyQuestion; 
 
 // ─── Presentation Mode ──────────────────────────────────────────────────────────
 function PresentationMode({
-  questions, answers, responderCount, formTitle, onClose,
+  questions, answers, responderCount, formTitle, ranked, onClose,
 }: {
+  ranked: boolean;
   questions: SurveyQuestion[];
   answers: SurveyAnswer[];
   responderCount: number;
@@ -438,7 +473,7 @@ function PresentationMode({
             </div>
             <h2 style={{ fontSize: 28, fontWeight: 'bold', color: '#F1F5F9', marginBottom: 32, lineHeight: 1.4 }}>{q.text}</h2>
             <div style={{ background: '#1e293b', borderRadius: 16, padding: 28 }}>
-              {q.type === 'multiple_choice' && <MultipleChoiceChart question={q} answers={qAnswers} />}
+              {q.type === 'multiple_choice' && <MultipleChoiceChart question={q} answers={qAnswers} ranked={ranked} big />}
               {q.type === 'yes_no' && <YesNoChart answers={qAnswers} />}
               {q.type === 'star_rating' && <StarRatingChart answers={qAnswers} />}
               {q.type === 'short_text' && <ShortTextChart answers={qAnswers} />}
@@ -659,8 +694,7 @@ export default function SurveyTool() {
   const [surveyForms, setSurveyForms] = useState<SurveyForm[]>([]);
   const [selectedForm, setSelectedForm] = useState<SurveyForm | null>(null);
   const [questions, setQuestions] = useState<SurveyQuestion[]>([]);
-  const [answers, setAnswers] = useState<SurveyAnswer[]>([]);
-  const [responderCount, setResponderCount] = useState(0);
+  const [rawAnswers, setAnswers] = useState<SurveyAnswer[]>([]);
 
   const [view, setView] = useState<View>('list');
   const [editingQuestion, setEditingQuestion] = useState<Partial<SurveyQuestion> | null>(null);
@@ -673,7 +707,12 @@ export default function SurveyTool() {
   const [redirectUrlInput, setRedirectUrlInput] = useState('');
   const [presentMode, setPresentMode] = useState(false);
   const [aiAnalysis, setAiAnalysis] = useState<Record<string, { result: string; loading: boolean }>>({});
-  const [responses, setResponses] = useState<SurveyResponse[]>([]);
+  const [rawResponses, setResponses] = useState<SurveyResponse[]>([]);
+  const { responses, answers } = useMemo(
+    () => onePerPerson(rawResponses, rawAnswers, !!selectedForm?.is_anonymous),
+    [rawResponses, rawAnswers, selectedForm?.is_anonymous],
+  );
+  const responderCount = responses.length;
   const [expandedResponderId, setExpandedResponderId] = useState<string | null>(null);
 
   // 지난 결과 탭 — 끝난 설문(종료 상태이거나 종료된 클래스의 설문)을 클래스 구분 없이 모아 본다
@@ -766,13 +805,12 @@ export default function SurveyTool() {
     const [answersResult, responsesResult] = await Promise.all([
       supabase.from('survey_answers').select('*').eq('form_id', formId),
       supabase.from('survey_responses')
-        .select('id, respondent_name, submitted_at')
+        .select('id, respondent_name, submitted_at, student_id, class_id')
         .eq('form_id', formId).order('submitted_at', { ascending: true }),
     ]);
     if (answersResult.data) setAnswers(answersResult.data);
     if (responsesResult.data) {
       setResponses(responsesResult.data);
-      setResponderCount(responsesResult.data.length);
     }
   };
 
@@ -915,7 +953,6 @@ export default function SurveyTool() {
       )
       .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'survey_responses', filter: `form_id=eq.${formId}` },
         payload => {
-          setResponderCount(prev => prev + 1);
           setResponses(prev => [...prev, payload.new as SurveyResponse]);
         }
       )
@@ -942,13 +979,14 @@ export default function SurveyTool() {
   const downloadCSV = async () => {
     if (!selectedForm || questions.length === 0) return;
     const { data: responses } = await supabase
-      .from('survey_responses').select('id, respondent_name, submitted_at')
+      .from('survey_responses').select('id, respondent_name, submitted_at, student_id, class_id')
       .eq('form_id', selectedForm.id).order('submitted_at');
     if (!responses || responses.length === 0) { appToast('아직 응답이 없습니다.'); return; }
 
     const headers = ['응답자', '제출시간', ...questions.map((q, i) => `Q${i + 1}: ${q.text}`)];
-    const rows = responses.map(resp => {
-      const respAnswers = answers.filter(a => a.response_id === resp.id);
+    const one = onePerPerson(responses, rawAnswers, selectedForm.is_anonymous);
+    const rows = one.responses.map(resp => {
+      const respAnswers = one.answers.filter(a => a.response_id === resp.id);
       const cells = questions.map(q => {
         const ans = respAnswers.find(a => a.question_id === q.id);
         if (!ans) return '';
@@ -1053,7 +1091,6 @@ export default function SurveyTool() {
 
     setAnswers([]);
     setResponses([]);
-    setResponderCount(0);
     setAiAnalysis({});
     setExpandedResponderId(null);
   };
@@ -1440,6 +1477,8 @@ export default function SurveyTool() {
   );
 
   // ── 실시간 결과 ────────────────────────────────────────────────────────────
+  const showRanking = selectedForm?.status === 'closed'
+    || (!!selectedForm?.class_id && !!classInfoMap[selectedForm.class_id]?.ended);
   return (
     <div style={{ padding: 24, height: '100%', overflowY: 'auto' }}>
       {presentMode && (
@@ -1448,6 +1487,7 @@ export default function SurveyTool() {
           answers={answers}
           responderCount={responderCount}
           formTitle={selectedForm?.title ?? ''}
+          ranked={showRanking}
           onClose={() => setPresentMode(false)}
         />
       )}
@@ -1550,7 +1590,7 @@ export default function SurveyTool() {
 </span>
                 )}
               </div>
-              {q.type === 'multiple_choice' && <MultipleChoiceChart question={q} answers={qAnswers} />}
+              {q.type === 'multiple_choice' && <MultipleChoiceChart question={q} answers={qAnswers} ranked={showRanking} />}
               {q.type === 'yes_no' && <YesNoChart answers={qAnswers} />}
               {q.type === 'star_rating' && <StarRatingChart answers={qAnswers} />}
               {q.type === 'short_text' && <ShortTextChart answers={qAnswers} />}

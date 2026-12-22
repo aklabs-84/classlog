@@ -7,7 +7,7 @@ import { rpcWithRetry, hardReload, CONNECTION_ERROR_MSG } from '../../lib/entryH
 
 // ─── Types ─────────────────────────────────────────────────────────────────────
 type QuestionType = 'multiple_choice' | 'yes_no' | 'star_rating' | 'short_text' | 'opinion_scale' | 'ranking';
-type Step = 'pin' | 'name' | 'select-class' | 'survey' | 'done';
+type Step = 'pin' | 'name' | 'select-class' | 'survey' | 'done' | 'already';
 
 interface SurveyForm {
   id: string;
@@ -254,6 +254,10 @@ function RankingQuestion({ question, onAnswer }: { question: SurveyQuestion; onA
   );
 }
 
+const readStored = (key: string): string | null => {
+  try { return localStorage.getItem(key); } catch { return null; }
+};
+
 // ─── Main Component ─────────────────────────────────────────────────────────────
 export default function SurveyStudent() {
   const { pin } = useParams<{ pin: string }>();
@@ -363,15 +367,34 @@ export default function SurveyStudent() {
   const submitResponse = async (classId: string | null) => {
     if (!form) return;
     setLoading(true);
-    const token = studentToken();
-    const { data: newId, error } = await supabase.rpc('survey_start', {
-      p_pin: form.pin_code,
-      p_name: nameInput.trim(),
-      p_token: token,
-      p_class_id: classId,
-    });
-    if (error || !newId) { setErrorMsg('참여 중 오류가 발생했습니다.'); setLoading(false); return; }
-    setResponseId(newId as string);
+    // 익명 설문은 누구인지 알 수 없어, 이 기기에서 만든 응답 번호를 기억해 둔다
+    const storeKey = `survey_resp_${form.id}`;
+    const useDevice = form.is_anonymous && !studentToken(); // 로그인 학생은 서버가 학생별로 확인
+    const stored = useDevice ? readStored(storeKey) : null;
+    let id: string | null = null;
+    let answered: string[] = [];
+    if (stored) {
+      const { data } = await supabase.rpc('survey_progress', { p_response_id: stored });
+      if (data) { id = stored; answered = data as string[]; } // null 이면 선생님이 초기화한 것
+    }
+    if (!id) {
+      const { data: newId, error } = await supabase.rpc('survey_start', {
+        p_pin: form.pin_code,
+        p_name: nameInput.trim(),
+        p_token: studentToken(),
+        p_class_id: classId,
+      });
+      if (error?.message?.includes('ALREADY_DONE')) { setStep('already'); setLoading(false); return; }
+      if (error || !newId) { setErrorMsg('참여 중 오류가 발생했습니다.'); setLoading(false); return; }
+      id = newId as string;
+      const { data } = await supabase.rpc('survey_progress', { p_response_id: id });
+      answered = (data as string[] | null) ?? [];
+      if (useDevice) { try { localStorage.setItem(storeKey, id); } catch { /* 저장 불가 브라우저 */ } }
+    }
+    const next = questions.findIndex(q => !answered.includes(q.id));
+    if (next < 0 && questions.length > 0) { setStep('already'); setLoading(false); return; }
+    setCurrentIdx(Math.max(next, 0));
+    setResponseId(id);
     setStep('survey');
     setLoading(false);
   };
@@ -512,6 +535,21 @@ export default function SurveyStudent() {
   );
 
   // 설문 진행
+  if (step === 'already') return (
+    <div style={{ minHeight: '100vh', display: 'flex', alignItems: 'center', justifyContent: 'center', background: 'linear-gradient(135deg, #EFF6FF, #F0FDF4)', padding: 24 }}>
+      <div style={{ background: '#fff', borderRadius: 20, padding: 36, width: '100%', maxWidth: 360, boxShadow: '0 8px 32px rgba(0,0,0,0.1)', textAlign: 'center' }}>
+        <CheckCircle size={48} color="#10B981" style={{ margin: '0 auto 12px' }} />
+        <h1 style={{ fontSize: 20, fontWeight: 'bold', color: '#111', marginBottom: 8 }}>이미 참여했어요</h1>
+        <p style={{ fontSize: 14, color: '#6B7280', lineHeight: 1.6 }}>이 설문은 한 번만 참여할 수 있어요.{!form?.is_anonymous && ' 같은 이름의 친구가 있다면 이름 뒤에 번호를 붙여 다시 들어오세요.'}</p>
+        {!form?.is_anonymous && !sessionStudentId && (
+          <button onClick={() => { setErrorMsg(''); setStep('name'); }}
+            style={{ marginTop: 16, width: '100%', padding: 14, background: '#3B82F6', color: '#fff', border: 'none', borderRadius: 12, fontSize: 15, fontWeight: 'bold', cursor: 'pointer' }}
+          >이름 다시 쓰기</button>
+        )}
+      </div>
+    </div>
+  );
+
   if (step === 'survey' && questions.length > 0) {
     const q = questions[currentIdx];
     const progress = ((currentIdx) / questions.length) * 100;

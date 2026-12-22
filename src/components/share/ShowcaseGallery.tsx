@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState, useLayoutEffect } from 'react';
 import { createPortal } from 'react-dom';
 import { ChevronLeft, ChevronRight, ExternalLink, LayoutDashboard, Eye, FileText, Globe, AlignLeft, HelpCircle, Info, Presentation, X } from 'lucide-react';
 import type { QuickOpenTarget } from '../common/QuickOpenLink';
@@ -168,11 +168,26 @@ const ShowcaseGallery = ({ entries, pendingNames = [], heading, unitLabel, accen
   const [stage, setStage] = useState<number | null>(null);
   const [helpSignal, setHelpSignal] = useState(0);
   const { boards, openId: boardOpen } = useShowcaseBoardState();
+  // 발표 화면의 긴 글: 6줄에서 잘렸을 때만 '전체 글 보기'를 보여 주고, 큰 글씨 창으로 읽는다
+  const textRef = useRef<HTMLParagraphElement>(null);
+  const [clipped, setClipped] = useState(false);
+  const [reading, setReading] = useState(false);
+
+  useLayoutEffect(() => {
+    const el = textRef.current;
+    if (!el) { setClipped(false); return; }
+    const check = () => setClipped(el.scrollHeight > el.clientHeight + 1);
+    check();
+    const ro = new ResizeObserver(check);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, [stage, entries]);
 
   useEffect(() => {
     if (stage === null || boardOpen) return;
     const total = entries.length;
     const onKey = (ev: KeyboardEvent) => {
+      if (reading) { if (ev.key === 'Escape') setReading(false); return; }
       if (ev.key === 'Escape') setStage(null);
       else if (ev.key === 'ArrowRight') setStage(i => (i === null ? i : (i + 1) % total));
       else if (ev.key === 'ArrowLeft') setStage(i => (i === null ? i : (i - 1 + total) % total));
@@ -181,7 +196,7 @@ const ShowcaseGallery = ({ entries, pendingNames = [], heading, unitLabel, accen
     document.body.style.overflow = 'hidden';
     window.addEventListener('keydown', onKey);
     return () => { window.removeEventListener('keydown', onKey); document.body.style.overflow = prevOverflow; };
-  }, [stage, entries.length, boardOpen]);
+  }, [stage, entries.length, boardOpen, reading]);
 
   const hasOpen = entries.some(e => e.target);
   const tourScreens = useMemo<Record<string, StudentScreenStep>>(() => {
@@ -306,7 +321,20 @@ const ShowcaseGallery = ({ entries, pendingNames = [], heading, unitLabel, accen
               </p>
               <h3 className="text-2xl sm:text-3xl font-black leading-snug" style={{ color: '#fff' }}>{cur.title}</h3>
               {cur.members && cur.members.length > 0 && <p className="text-base font-bold text-white/70">{cur.members.join(' · ')}</p>}
-              {cleanText(cur.text) && <p className="text-base leading-relaxed text-white/80 line-clamp-6">{cleanText(cur.text)}</p>}
+              {cleanText(cur.text) && (
+                <p
+                  ref={textRef}
+                  onClick={clipped ? () => setReading(true) : undefined}
+                  className={`shrink-0 text-base leading-relaxed text-white/80 line-clamp-6 ${clipped ? 'cursor-pointer hover:text-white' : ''}`}
+                >
+                  {cleanText(cur.text)}
+                </p>
+              )}
+              {clipped && (
+                <button type="button" onClick={() => setReading(true)} className="self-start min-h-[44px] text-[15px] font-black underline underline-offset-4 hover:opacity-80" style={{ color: accentSoft }}>
+                  전체 글 보기
+                </button>
+              )}
               {curBoard && (
                 <button
                   type="button"
@@ -368,6 +396,25 @@ const ShowcaseGallery = ({ entries, pendingNames = [], heading, unitLabel, accen
               <ChevronRight size={24} aria-hidden />
             </button>
           </div>
+
+          {reading && cleanText(cur.text) && (
+            <div className="absolute inset-0 z-10 bg-slate-950/90 flex items-center justify-center p-4 sm:p-10" onClick={() => setReading(false)}>
+              <div className="w-full max-w-3xl max-h-full flex flex-col rounded-2xl bg-slate-900 border border-white/15" role="dialog" aria-modal="true" aria-label="전체 글" onClick={ev => ev.stopPropagation()}>
+                <div className="flex items-start justify-between gap-3 px-5 sm:px-8 py-4 border-b border-white/10 shrink-0">
+                  <div className="min-w-0">
+                    <p className="text-[15px] font-black" style={{ color: accentSoft }}>{cur.owner}{cur.week ? ` · ${cur.week}차시` : ''}</p>
+                    <h4 className="text-xl sm:text-2xl font-black leading-snug" style={{ color: '#fff' }}>{cur.title}</h4>
+                  </div>
+                  <button type="button" onClick={() => setReading(false)} className="shrink-0 w-11 h-11 rounded-xl hover:bg-white/10 flex items-center justify-center" aria-label="전체 글 닫기">
+                    <X size={22} aria-hidden />
+                  </button>
+                </div>
+                <div className="min-h-0 overflow-y-auto px-5 sm:px-8 py-5 outline-none [color-scheme:dark]" tabIndex={0} ref={el => el?.focus({ preventScroll: true })}>
+                  <p className="text-xl sm:text-2xl leading-relaxed text-white whitespace-pre-line break-words">{cleanText(cur.text)}</p>
+                </div>
+              </div>
+            </div>
+          )}
         </div>,
         document.body,
       )}
