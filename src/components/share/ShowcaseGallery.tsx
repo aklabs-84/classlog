@@ -45,6 +45,25 @@ const cleanText = (t?: string | null) => {
 
 const hostOf = (url: string) => { try { return new URL(url).hostname.replace(/^www\./, ''); } catch { return url; } };
 
+/** 다른 화면 안에 띄우는 것을 허락하는 곳만 미리보기한다. Gemini·ChatGPT 공유·Claude 는 차단해서 빈 화면이 된다.
+ *  우리 앱 주소는 제외한다(틀 안에서 allow-same-origin 을 주면 우리 권한으로 동작하므로) */
+const embeddableUrl = (url: string) => {
+  try {
+    const u = new URL(url);
+    if (u.protocol !== 'https:' || u.hostname === window.location.hostname || u.hostname === 'classlog-ai.vercel.app') return null;
+    return /\.(vercel\.app|chatgpt\.site)$/.test(u.hostname) ? u.href : null;
+  } catch { return null; }
+};
+
+/** 미리보기를 못 띄우는 링크의 표지 이름 */
+const serviceOf = (url: string) => {
+  const h = hostOf(url);
+  if (h === 'gemini.google.com' || h === 'g.co') return 'Gemini 작품';
+  if (h === 'chatgpt.com') return 'ChatGPT 작품';
+  if (h === 'claude.ai') return 'Claude 작품';
+  return h;
+};
+
 /** 화면에 보일 때 true (한 번 보이면 유지) */
 const useSeen = (ref: React.RefObject<HTMLElement | null>) => {
   const [seen, setSeen] = useState(false);
@@ -60,10 +79,10 @@ const useSeen = (ref: React.RefObject<HTMLElement | null>) => {
 };
 
 /** 작품 파일(웹페이지·PDF)을 틀 안에 실제로 띄운다. thumb=true면 줄여서 움직임 없이, 아니면 그대로 작동 */
-const LiveFrame = ({ url, kind, thumb, title }: { url: string; kind: 'web-html' | 'pdf'; thumb: boolean; title: string }) => {
+const LiveFrame = ({ url, kind, thumb, title }: { url: string; kind: 'web-html' | 'pdf' | 'site'; thumb: boolean; title: string }) => {
   const box = useRef<HTMLDivElement>(null);
   const seen = useSeen(box);
-  const [src, setSrc] = useState<string | null>(kind === 'pdf' ? `${url}#toolbar=0&navpanes=0&view=FitH` : null);
+  const [src, setSrc] = useState<string | null>(kind === 'pdf' ? `${url}#toolbar=0&navpanes=0&view=FitH` : kind === 'site' ? url : null);
   const [failed, setFailed] = useState(false);
   const [scale, setScale] = useState(0.3);
 
@@ -96,7 +115,8 @@ const LiveFrame = ({ url, kind, thumb, title }: { url: string; kind: 'web-html' 
         <iframe
           src={src}
           title={title}
-          sandbox=""
+          sandbox={kind === 'site' ? 'allow-scripts allow-same-origin' : ''}
+          referrerPolicy="no-referrer"
           tabIndex={-1}
           aria-hidden
           loading="lazy"
@@ -107,7 +127,8 @@ const LiveFrame = ({ url, kind, thumb, title }: { url: string; kind: 'web-html' 
         <iframe
           src={src}
           title={title}
-          sandbox={kind === 'pdf' ? undefined : 'allow-scripts allow-forms allow-popups allow-modals'}
+          sandbox={kind === 'pdf' ? undefined : `allow-scripts allow-forms allow-popups allow-modals${kind === 'site' ? ' allow-same-origin' : ''}`}
+          referrerPolicy="no-referrer"
           className="absolute inset-0 w-full h-full border-0 bg-white"
         />
       ))}
@@ -136,13 +157,26 @@ const Preview = ({ e, accent, soft, mode }: { e: ShowcaseEntry; accent: string; 
   if (t && t.kind === 'file' && mode !== 'mini' && (kind === 'web-html' || kind === 'pdf')) {
     return <LiveFrame url={t.url} kind={kind} thumb={mode === 'wall'} title={`${e.owner} 작품 화면`} />;
   }
+  const site = t?.kind === 'link' ? embeddableUrl(t.url) : null;
+  if (site && mode !== 'mini') {
+    return <LiveFrame key={site} url={site} kind="site" thumb={mode === 'wall'} title={`${e.owner} 작품 화면`} />;
+  }
   const Icon = t?.kind === 'link' ? Globe : t ? FileText : AlignLeft;
   const text = cleanText(e.text);
   return (
     <div className="w-full h-full flex flex-col items-center justify-center gap-2 px-4 text-center overflow-hidden" style={{ background: soft, color: accent }}>
       <Icon size={big ? 44 : mode === 'mini' ? 20 : 30} aria-hidden />
-      {mode !== 'mini' && t?.kind === 'link' && <p className={`${big ? 'text-2xl' : 'text-[16px]'} font-black break-all line-clamp-2`}>{hostOf(t.url)}</p>}
-      {mode !== 'mini' && !(t?.kind === 'link') && text && <p className={`${big ? 'text-lg line-clamp-4' : 'text-[14px] line-clamp-2'} font-bold opacity-80 leading-snug`}>{text}</p>}
+      {mode !== 'mini' && t?.kind === 'link' && (
+        <>
+          <p className={`${big ? 'text-[16px]' : 'text-[13px]'} font-black opacity-70 max-w-full truncate`}>{serviceOf(t.url)}</p>
+          <p className={`${big ? 'text-3xl' : 'text-[17px]'} font-black line-clamp-2 [overflow-wrap:anywhere]`}>{e.title}</p>
+        </>
+      )}
+      {mode !== 'mini' && text && (
+        <p className={`${big ? 'text-lg line-clamp-4 max-w-xl' : 'text-[14px] line-clamp-2'} font-bold opacity-80 leading-snug [overflow-wrap:anywhere]`}>
+          {t?.kind === 'link' ? text.replace(/https?:\/\/\S+/g, '').trim() : text}
+        </p>
+      )}
     </div>
   );
 };
@@ -325,7 +359,7 @@ const ShowcaseGallery = ({ entries, pendingNames = [], heading, unitLabel, accen
                 <p
                   ref={textRef}
                   onClick={clipped ? () => setReading(true) : undefined}
-                  className={`shrink-0 text-base leading-relaxed text-white/80 line-clamp-6 ${clipped ? 'cursor-pointer hover:text-white' : ''}`}
+                  className={`shrink-0 text-base leading-relaxed text-white/80 line-clamp-6 [overflow-wrap:anywhere] ${clipped ? 'cursor-pointer hover:text-white' : ''}`}
                 >
                   {cleanText(cur.text)}
                 </p>
