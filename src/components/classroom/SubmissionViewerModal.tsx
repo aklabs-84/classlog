@@ -566,10 +566,8 @@ const SubmissionViewerModal = ({ isOpen, onClose, fileUrl, fileName }: Submissio
 const BG_REPORT_SCRIPT = `<script>(function(){function ok(c){return c&&c!=='transparent'&&c!=='rgba(0, 0, 0, 0)'}function g(){try{var e=document.elementFromPoint(2,2);while(e){var c=getComputedStyle(e).backgroundColor;if(ok(c))return c;e=e.parentElement}}catch(x){}return ''}function s(){try{parent.postMessage({__viewerBg:g()},'*')}catch(x){}}addEventListener('load',function(){s();setTimeout(s,600);setTimeout(s,2000)})})();</script>`;
 /** 학생 앱 안에서 Ctrl+S(Cmd+S)를 누르면 부모 화면에 알려서, 화면 전체 대신 학생 원본 파일이 저장되게 한다 */
 const SAVE_KEY_SCRIPT = `<script>addEventListener('keydown',function(e){if((e.ctrlKey||e.metaKey)&&!e.altKey&&(e.key==='s'||e.key==='S')){e.preventDefault();try{parent.postMessage({__viewerSave:1},'*')}catch(x){}}},true)</script>`;
-const withBgReport = (html: string) => {
-  const extra = BG_REPORT_SCRIPT + SAVE_KEY_SCRIPT;
-  return /<\/body>/i.test(html) ? html.replace(/<\/body>/i, () => extra + '</body>') : html + extra;
-};
+// 항상 파일 맨 끝에 덧붙인다. 중간의 </body>를 찾아 끼우면 학생 스크립트 속 글자('</body></html>')에 끼어 화면이 깨진다
+const withBgReport = (html: string) => html + BG_REPORT_SCRIPT + SAVE_KEY_SCRIPT;
 
 export default SubmissionViewerModal;
 export { getViewerKind };
